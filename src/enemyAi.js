@@ -619,6 +619,7 @@ export function chooseEnemyUnitPassiveChoice(
 function evaluateDerivedDefinition(definition, profile, buildRole = null) {
   const statWeights = profile.equipmentStatWeights ?? {};
   const attackSpeed = 1 / Math.max(0.35, definition.attackInterval ?? 1);
+  const statusSummary = definition.statusSummary ?? {};
 
   let score = scoreTags(getDefinitionTags(definition), profile.tagWeights);
   score += scoreTags(getEnemyBuildRoleTags(buildRole), profile.tagWeights) * 0.45;
@@ -630,6 +631,31 @@ function evaluateDerivedDefinition(definition, profile, buildRole = null) {
   score += ((definition.attackRange ?? 0) / 40) * (statWeights.range ?? 0);
   score += (definition.piercingDamage ?? 0) * (statWeights.piercingDamage ?? 0);
   score += Math.round((definition.stunChance ?? 0) * 100) * 0.12 * (statWeights.stunChance ?? 0);
+  score += Math.max(0, (definition.maxAttackTargets ?? 1) - 1) * 1.6 * (statWeights.areaDamage ?? 0);
+  score += (definition.attackSplashRadius ?? 0) * 0.02 * (statWeights.areaDamage ?? 0);
+  score +=
+    Math.round((statusSummary.bleedChance ?? 0) * 100) *
+    ((statusSummary.bleedDamagePerSecond ?? 0) * Math.max(1, statusSummary.bleedDurationSeconds ?? 0)) *
+    0.012 *
+    (statWeights.bleed ?? 0);
+  score +=
+    Math.round((statusSummary.burnChance ?? 0) * 100) *
+    Math.max(0, statusSummary.burnDamagePerStep ?? 0) *
+    0.08 *
+    (statWeights.burn ?? 0);
+  score +=
+    (statusSummary.poisonThresholdHp ?? 0) *
+    Math.round((statusSummary.poisonChance ?? 0) * 100) *
+    0.01 *
+    (statWeights.poisonThreshold ?? 0);
+  score +=
+    (definition.allyAttackIntervalAuraBonus ?? 0) *
+    14 *
+    (statWeights.allyAura ?? 0);
+  score +=
+    (definition.proximityAuraDamagePerSecond ?? 0) *
+    2.2 *
+    (statWeights.proximityAura ?? 0);
   score += Math.round((definition.dodgeChance ?? 0) * 100) * 0.12 * (statWeights.dodgeChance ?? 0);
   score -= (definition.cost ?? 0) * (statWeights.costPenalty ?? 0);
   score -= (definition.cooldown ?? 0) * 4 * (statWeights.cooldownPenalty ?? 0);

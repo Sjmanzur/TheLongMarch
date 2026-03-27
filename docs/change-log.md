@@ -2,6 +2,10 @@
 
 ## 2026-03-27
 
+- Added data-driven combat-status support for bleeding, burning, and poison-threshold kills, plus item-driven splash attacks and unit-owned support / proximity auras inside the shared combat system.
+- Extended equipment aggregation and derived-unit stats so items can now author conditional melee/ranged bonuses and richer combat-effect payloads without adding one-off controller code.
+- Added War Horn, Dueling Sword, Saber, Cloth Hood, Cloth Mantle, Spiked Leather Bracers, War Hammer, Hunter's Guild Signet, Bear Teeth Necklace, Iron Knuckles, Cloth Handwraps, and Metal Tower Shield to the item pool.
+- Expanded unit-sheet and battle/debug readouts so builds with new armor, status, multi-target, or aura behavior are easier to inspect.
 - Made the full war-path graph inspectable again by removing hard-disabled future nodes, centering the entry/exit nodes, strengthening the connection rendering, and adding direct path-highlighting on node hover/focus so route planning works more like Slay the Spire.
 - Fixed the campaign-map connection layer so branches render against the real scrollable map width, use corrected node-center coordinates, and stay clearly visible instead of disappearing into the background.
 - Fixed a camp-only regression where the connection-drawing `requestAnimationFrame` had been left inside `renderConfiguration()` instead of `renderCamp()`, which prevented the `.campaign-map-connections` SVG from being inserted at all.

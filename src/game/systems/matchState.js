@@ -335,20 +335,60 @@ export function createMatchState({
           dashTimer: 0,
           regenRemainder: 0,
           attackCount: 0,
-          ignoredHitsRemaining: ignoreFirstHitPassive?.charges ?? 0
+          ignoredHitsRemaining: ignoreFirstHitPassive?.charges ?? 0,
+          proximityAuraTimers: {}
         }
       };
     },
 
-    setUnitStatus(unit, statusId, durationSeconds) {
-      unit.statusEffects[statusId] = {
-        expiresAt: state.elapsedTime + durationSeconds,
-        durationSeconds
+    setUnitStatus(unit, statusId, durationSeconds, payload = {}) {
+      if (!unit?.statusEffects || !statusId) {
+        return;
+      }
+
+      const nextDurationSeconds = Math.max(0, Number(durationSeconds) || 0);
+      const currentEffect = unit.statusEffects[statusId] ?? null;
+      const nextEffect = {
+        ...(currentEffect ?? {}),
+        ...payload,
+        expiresAt: state.elapsedTime + nextDurationSeconds,
+        durationSeconds: nextDurationSeconds
       };
+
+      if (statusId === "bleed") {
+        nextEffect.damagePerSecond = Math.max(
+          Number(currentEffect?.damagePerSecond) || 0,
+          Number(payload.damagePerSecond) || 0
+        );
+      } else if (statusId === "burn") {
+        nextEffect.damagePerStep = Math.max(
+          Number(currentEffect?.damagePerStep) || 0,
+          Number(payload.damagePerStep) || 0
+        );
+        const nextDistanceStep = Math.max(0, Number(payload.distanceStep) || 0);
+        if (nextDistanceStep > 0) {
+          nextEffect.distanceStep =
+            currentEffect?.distanceStep && currentEffect.distanceStep > 0
+              ? Math.min(currentEffect.distanceStep, nextDistanceStep)
+              : nextDistanceStep;
+        }
+        nextEffect.progressDistance = Number(currentEffect?.progressDistance) || 0;
+      } else if (statusId === "poison") {
+        nextEffect.thresholdHp = Math.max(
+          Number(currentEffect?.thresholdHp) || 0,
+          Number(payload.thresholdHp) || 0
+        );
+      }
+
+      unit.statusEffects[statusId] = nextEffect;
+    },
+
+    getUnitStatusEffect(unit, statusId) {
+      return unit?.statusEffects?.[statusId] ?? null;
     },
 
     getUnitStatusRemaining(unit, statusId) {
-      const effect = unit.statusEffects?.[statusId];
+      const effect = this.getUnitStatusEffect(unit, statusId);
       if (!effect) {
         return 0;
       }

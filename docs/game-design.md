@@ -390,10 +390,19 @@
   - piercing damage
   - dodge chance
   - stun chance
+  - on-hit status application
+  - multi-target splash attacks
+  - nearby ally attack-speed auras
+  - close-range damage auras
 - Armor reduces incoming damage by a flat amount.
 - Piercing damage ignores the same amount of target armor.
 - Dodge chance gives a chance to ignore an incoming hit.
 - Stun chance gives a chance to stun the current target on hit.
+- Bleeding causes a unit to take flat damage every second while the status lasts.
+- Burning causes a unit to take damage every configured distance traveled while the status lasts.
+- Poisoning creates a death threshold: once the unit's HP is reduced to that poisoned threshold or lower, it dies immediately.
+- Splash attacks can hit multiple enemy units in the same swing when equipment grants extra targets and splash radius.
+- The current item pool actively uses bleed, splash, and aura hooks, while burning and poisoning are now implemented as reusable combat hooks ready for future items, passives, or skills.
 - Current reward-pool items include:
   - Leather Cap
   - Chain Mail
@@ -414,6 +423,18 @@
   - Crossbow
   - Dagger
   - Gambeson
+  - War Horn
+  - Dueling Sword
+  - Saber
+  - Cloth Hood
+  - Cloth Mantle
+  - Spiked Leather Bracers
+  - War Hammer
+  - Hunter's Guild Signet
+  - Bear Teeth Necklace
+  - Iron Knuckles
+  - Cloth Handwraps
+  - Metal Tower Shield
 - Current example equipment effects include:
   - flat cost changes
   - flat armor changes
@@ -424,6 +445,11 @@
   - cooldown changes
   - piercing-damage bonuses
   - stun-chance bonuses
+  - on-hit bleed applications
+  - melee- or ranged-only conditional stat bonuses
+  - nearby ally attack-speed auras
+  - adjacent-enemy damage auras
+  - multi-target splash attacks
 
 ## Expansion Hooks
 

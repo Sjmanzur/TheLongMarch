@@ -11,6 +11,22 @@ function darkenColor(color, intensity = 0) {
   return (red << 16) | (green << 8) | blue;
 }
 
+function blendColors(baseColor, overlayColor, alpha = 0.5) {
+  const clampedAlpha = Math.max(0, Math.min(1, alpha));
+  const baseRed = (baseColor >> 16) & 0xff;
+  const baseGreen = (baseColor >> 8) & 0xff;
+  const baseBlue = baseColor & 0xff;
+  const overlayRed = (overlayColor >> 16) & 0xff;
+  const overlayGreen = (overlayColor >> 8) & 0xff;
+  const overlayBlue = overlayColor & 0xff;
+
+  const red = Math.round(baseRed * (1 - clampedAlpha) + overlayRed * clampedAlpha);
+  const green = Math.round(baseGreen * (1 - clampedAlpha) + overlayGreen * clampedAlpha);
+  const blue = Math.round(baseBlue * (1 - clampedAlpha) + overlayBlue * clampedAlpha);
+
+  return (red << 16) | (green << 8) | blue;
+}
+
 function findNearestEnemy(unit, units) {
   let nearest = null;
   let nearestDistance = Number.POSITIVE_INFINITY;
@@ -95,6 +111,53 @@ export function createCombatSystem(matchState, rules, helpers = {}) {
     return slowFactor;
   }
 
+  function getVisibleStatusTint(unit) {
+    if (matchState.getUnitStatusRemaining(unit, "burn") > 0) {
+      return {
+        fillColor: 0xff7e3d,
+        strokeColor: 0xffbc7e,
+        strength: 0.55
+      };
+    }
+
+    if (matchState.getUnitStatusRemaining(unit, "poison") > 0) {
+      return {
+        fillColor: 0x79b84a,
+        strokeColor: 0xb4ec82,
+        strength: 0.45
+      };
+    }
+
+    if (matchState.getUnitStatusRemaining(unit, "bleed") > 0) {
+      return {
+        fillColor: 0xb64747,
+        strokeColor: 0xe99393,
+        strength: 0.4
+      };
+    }
+
+    return null;
+  }
+
+  function applyPoisonThreshold(unit) {
+    if (!unit || unit.hp <= 0 || unit.isDying || unit.isRemoved) {
+      return false;
+    }
+
+    const poisonEffect = matchState.getUnitStatusEffect(unit, "poison");
+    if (!poisonEffect) {
+      return false;
+    }
+
+    const thresholdHp = Math.max(0, Number(poisonEffect.thresholdHp) || 0);
+    if (thresholdHp <= 0 || unit.hp > thresholdHp) {
+      return false;
+    }
+
+    unit.hp = 0;
+    return true;
+  }
+
   function applyDamage(attacker, target, damage, attackStats = {}) {
     if (!target || target.hp <= 0 || target.isDying || target.isRemoved) {
       return false;
@@ -102,30 +165,57 @@ export function createCombatSystem(matchState, rules, helpers = {}) {
 
     const attackerDefinition = attacker?.definitionId ? matchState.getDefinition(attacker.definitionId) : null;
     const targetDefinition = matchState.getDefinition(target.definitionId);
-    if ((targetDefinition?.dodgeChance ?? 0) > 0 && Math.random() < targetDefinition.dodgeChance) {
+    if (
+      !attackStats.ignoreDodge &&
+      (targetDefinition?.dodgeChance ?? 0) > 0 &&
+      Math.random() < targetDefinition.dodgeChance
+    ) {
       return false;
     }
 
-    if ((target.passiveState?.ignoredHitsRemaining ?? 0) > 0) {
+    if (!attackStats.ignoreGuard && (target.passiveState?.ignoredHitsRemaining ?? 0) > 0) {
       target.passiveState.ignoredHitsRemaining -= 1;
       return false;
     }
 
-    const effectiveArmor = Math.max(
-      0,
-      (targetDefinition?.armor ?? 0) - (attackStats.piercingDamage ?? attackerDefinition?.piercingDamage ?? 0)
-    );
+    const effectiveArmor = attackStats.ignoreArmor
+      ? 0
+      : Math.max(
+          0,
+          (targetDefinition?.armor ?? 0) -
+            (attackStats.piercingDamage ?? attackerDefinition?.piercingDamage ?? 0)
+        );
     const finalDamage = Math.max(0, damage - effectiveArmor);
     if (finalDamage <= 0) {
       return false;
     }
 
     target.hp -= finalDamage;
-    target.lastDamagedBy = attacker.faction;
-    if (playHurtEffect) {
+    target.lastDamagedBy = attacker?.faction ?? target.lastDamagedBy;
+    applyPoisonThreshold(target);
+    if (playHurtEffect && attackStats.showHurtEffect !== false) {
       playHurtEffect(target);
     }
     return true;
+  }
+
+  function applyStatusPayload(attacker, target, statusEffect) {
+    if (!statusEffect?.id || statusEffect.chance <= 0) {
+      return;
+    }
+
+    if (Math.random() >= statusEffect.chance) {
+      return;
+    }
+
+    matchState.setUnitStatus(target, statusEffect.id, statusEffect.durationSeconds ?? 0, {
+      sourceFaction: attacker?.faction ?? null,
+      sourceDefinitionId: attacker?.definitionId ?? null,
+      damagePerSecond: statusEffect.damagePerSecond ?? 0,
+      damagePerStep: statusEffect.damagePerStep ?? 0,
+      distanceStep: statusEffect.distanceStep ?? 0,
+      thresholdHp: statusEffect.thresholdHp ?? 0
+    });
   }
 
   function applyOnHitPassives(attacker, target, definition) {
@@ -149,6 +239,10 @@ export function createCombatSystem(matchState, rules, helpers = {}) {
 
     if (stunDuration > 0) {
       matchState.setUnitStatus(target, "stun", stunDuration);
+    }
+
+    for (const statusEffect of definition?.onHitStatuses ?? []) {
+      applyStatusPayload(attacker, target, statusEffect);
     }
   }
 
@@ -174,16 +268,17 @@ export function createCombatSystem(matchState, rules, helpers = {}) {
 
     const dashPassive = getUnitPassive(unit, "battle-dash");
     if (!dashPassive) {
-      return;
+      return 0;
     }
 
     unit.passiveState.dashTimer = Math.max(0, (unit.passiveState.dashTimer ?? 0) - deltaSeconds);
     if (!canAdvance || unit.passiveState.dashTimer > 0) {
-      return;
+      return 0;
     }
 
     const direction = unit.faction === "player" ? 1 : -1;
     const maxForwardX = unit.faction === "player" ? enemyBase.x - 46 : enemyBase.x + 46;
+    const previousX = unit.x;
     const desiredX = unit.x + direction * dashPassive.distance;
     unit.x =
       direction > 0
@@ -191,6 +286,115 @@ export function createCombatSystem(matchState, rules, helpers = {}) {
         : Math.max(desiredX, maxForwardX);
     unit.sprite.x = unit.x;
     unit.passiveState.dashTimer = dashPassive.intervalSeconds;
+    return Math.abs(unit.x - previousX);
+  }
+
+  function updatePeriodicStatusEffects(unit, deltaSeconds) {
+    const bleedEffect = matchState.getUnitStatusEffect(unit, "bleed");
+    if (bleedEffect?.damagePerSecond) {
+      bleedEffect.tickTimer = (bleedEffect.tickTimer ?? 0) + deltaSeconds;
+      while (bleedEffect.tickTimer >= 1) {
+        applyDamage(
+          {
+            faction: bleedEffect.sourceFaction,
+            definitionId: bleedEffect.sourceDefinitionId
+          },
+          unit,
+          bleedEffect.damagePerSecond,
+          {
+            ignoreArmor: true,
+            ignoreDodge: true,
+            ignoreGuard: true
+          }
+        );
+        bleedEffect.tickTimer -= 1;
+        if (unit.hp <= 0 || unit.isDying || unit.isRemoved) {
+          return;
+        }
+      }
+    }
+
+    applyPoisonThreshold(unit);
+  }
+
+  function applyBurnMovement(unit, movedDistance) {
+    if (!movedDistance || movedDistance <= 0) {
+      return;
+    }
+
+    const burnEffect = matchState.getUnitStatusEffect(unit, "burn");
+    if (!burnEffect?.damagePerStep || !burnEffect?.distanceStep) {
+      return;
+    }
+
+    burnEffect.progressDistance = (burnEffect.progressDistance ?? 0) + movedDistance;
+    while (burnEffect.progressDistance >= burnEffect.distanceStep) {
+      applyDamage(
+        {
+          faction: burnEffect.sourceFaction,
+          definitionId: burnEffect.sourceDefinitionId
+        },
+        unit,
+        burnEffect.damagePerStep,
+          {
+            ignoreArmor: true,
+            ignoreDodge: true,
+            ignoreGuard: true
+          }
+        );
+      burnEffect.progressDistance -= burnEffect.distanceStep;
+      if (unit.hp <= 0 || unit.isDying || unit.isRemoved) {
+        return;
+      }
+    }
+  }
+
+  function updateProximityDamageAuras(unit, definition, units, deltaSeconds) {
+    if (!Array.isArray(definition?.proximityDamageAuras) || !definition.proximityDamageAuras.length) {
+      return;
+    }
+
+    unit.passiveState.proximityAuraTimers = unit.passiveState.proximityAuraTimers ?? {};
+
+    definition.proximityDamageAuras.forEach((aura, auraIndex) => {
+      const timerKey = `proximity-${auraIndex}`;
+      const currentTimer = Math.max(0, (unit.passiveState.proximityAuraTimers[timerKey] ?? 0) - deltaSeconds);
+      unit.passiveState.proximityAuraTimers[timerKey] = currentTimer;
+      if (currentTimer > 0) {
+        return;
+      }
+
+      const targets = units.filter(
+        (candidate) =>
+          candidate.faction !== unit.faction &&
+          candidate.hp > 0 &&
+          !candidate.isDying &&
+          !candidate.isRemoved &&
+          Math.abs(candidate.x - unit.x) <= aura.radius
+      );
+
+      if (!targets.length) {
+        unit.passiveState.proximityAuraTimers[timerKey] = 0;
+        return;
+      }
+
+      for (const target of targets) {
+        applyDamage(
+          {
+            faction: unit.faction,
+            definitionId: unit.definitionId
+          },
+          target,
+          aura.damage,
+          {
+            ignoreDodge: true,
+            ignoreGuard: true
+          }
+        );
+      }
+
+      unit.passiveState.proximityAuraTimers[timerKey] = aura.intervalSeconds;
+    });
   }
 
   function spawnProjectile(attacker, targetX, targetY, definition) {
@@ -245,6 +449,71 @@ export function createCombatSystem(matchState, rules, helpers = {}) {
     return effect?.value ?? 1;
   }
 
+  function getNearbyAllyAttackIntervalBonus(unit, units) {
+    let totalBonus = 0;
+
+    for (const candidate of units) {
+      if (
+        candidate.runtimeId === unit.runtimeId ||
+        candidate.faction !== unit.faction ||
+        candidate.hp <= 0 ||
+        candidate.isDying ||
+        candidate.isRemoved
+      ) {
+        continue;
+      }
+
+      const candidateDefinition = matchState.getDefinition(candidate.definitionId);
+      for (const aura of candidateDefinition?.allyAttackIntervalAuras ?? []) {
+        if (Math.abs(candidate.x - unit.x) <= aura.radius) {
+          totalBonus += aura.attackIntervalOffset ?? 0;
+        }
+      }
+    }
+
+    return totalBonus;
+  }
+
+  function getAttackTargets(unit, primaryTarget, units, definition) {
+    if (!primaryTarget) {
+      return [];
+    }
+
+    const maxAttackTargets = Math.max(1, Number(definition?.maxAttackTargets) || 1);
+    const attackSplashRadius = Math.max(0, Number(definition?.attackSplashRadius) || 0);
+    if (maxAttackTargets <= 1 || attackSplashRadius <= 0) {
+      return [primaryTarget];
+    }
+
+    return units
+      .filter(
+        (candidate) =>
+          candidate.faction !== unit.faction &&
+          candidate.hp > 0 &&
+          !candidate.isDying &&
+          !candidate.isRemoved &&
+          Math.abs(candidate.x - unit.x) <= definition.attackRange + rules.unitCollisionRange &&
+          Math.abs(candidate.x - primaryTarget.x) <= attackSplashRadius
+      )
+      .sort((left, right) => {
+        if (left.runtimeId === primaryTarget.runtimeId) {
+          return -1;
+        }
+        if (right.runtimeId === primaryTarget.runtimeId) {
+          return 1;
+        }
+
+        const leftPrimaryDistance = Math.abs(left.x - primaryTarget.x);
+        const rightPrimaryDistance = Math.abs(right.x - primaryTarget.x);
+        if (leftPrimaryDistance !== rightPrimaryDistance) {
+          return leftPrimaryDistance - rightPrimaryDistance;
+        }
+
+        return Math.abs(left.x - unit.x) - Math.abs(right.x - unit.x);
+      })
+      .slice(0, maxAttackTargets);
+  }
+
   function getMarchStackCount(unit, units, intents, overlapDistance) {
     let count = 1;
 
@@ -284,13 +553,22 @@ export function createCombatSystem(matchState, rules, helpers = {}) {
 
     const overlapIntensity = Math.min(1, Math.max(0, unit.marchStackCount - 1) * 0.24);
     const targetAlpha = Math.max(0.72, unit.baseAlpha - overlapIntensity * 0.18);
-    const targetColor = darkenColor(unit.baseFillColor, overlapIntensity * 0.55);
+    let targetColor = darkenColor(unit.baseFillColor, overlapIntensity * 0.55);
+    let targetStrokeColor = 0xf5ead9;
+    const statusTint = getVisibleStatusTint(unit);
+    if (statusTint) {
+      targetColor = blendColors(targetColor, statusTint.fillColor, statusTint.strength);
+      targetStrokeColor = blendColors(targetStrokeColor, statusTint.strokeColor, 0.65);
+    }
 
     if (typeof unit.sprite.setFillStyle === "function") {
       unit.sprite.setFillStyle(targetColor, targetAlpha);
     } else {
       unit.sprite.fillColor = targetColor;
       unit.sprite.alpha = targetAlpha;
+    }
+    if (typeof unit.sprite.setStrokeStyle === "function") {
+      unit.sprite.setStrokeStyle(2, targetStrokeColor, 0.7);
     }
 
     if (isStunned) {
@@ -392,6 +670,11 @@ export function createCombatSystem(matchState, rules, helpers = {}) {
 
         const { definition, enemyBase, nearest, nearestDistance, canHitUnit, canHitBase, canAdvance } = intent;
         const attackSlowFactor = getAttackSlowFactor(unit, units);
+        const nearbyAllyAttackIntervalBonus = getNearbyAllyAttackIntervalBonus(unit, units);
+        const effectiveAttackInterval = Math.max(
+          0.35,
+          (definition.attackInterval ?? 0.35) - nearbyAllyAttackIntervalBonus
+        );
         unit.attackTimer = Math.max(0, unit.attackTimer - deltaSeconds / attackSlowFactor);
         const stunRemaining = matchState.getUnitStatusRemaining(unit, "stun");
         const isStunned = stunRemaining > 0;
@@ -400,6 +683,13 @@ export function createCombatSystem(matchState, rules, helpers = {}) {
           ? getMarchStackCount(unit, units, unitIntents, rules.unitCollisionRange)
           : 1;
         syncUnitVisuals(unit, isStunned, hasDamageBoost, elapsedTime, marchStackCount);
+        updatePeriodicStatusEffects(unit, deltaSeconds);
+        updateProximityDamageAuras(unit, definition, units, deltaSeconds);
+
+        if (unit.hp <= 0 || unit.isDying || unit.isRemoved) {
+          syncHealthBar(unit);
+          continue;
+        }
 
         if (isStunned) {
           syncHealthBar(unit);
@@ -408,23 +698,50 @@ export function createCombatSystem(matchState, rules, helpers = {}) {
 
         const attackDamage = Math.round(definition.attackDamage * getDamageMultiplier(unit.faction));
 
-        updateUnitPassives(unit, definition, deltaSeconds, enemyBase, canAdvance);
+        const passiveMovementDistance = updateUnitPassives(
+          unit,
+          definition,
+          deltaSeconds,
+          enemyBase,
+          canAdvance
+        );
+        applyBurnMovement(unit, passiveMovementDistance);
 
         if (canHitUnit) {
           if (unit.attackTimer <= 0) {
             unit.passiveState.attackCount = (unit.passiveState.attackCount ?? 0) + 1;
-            const totalHits = 1 + (isRangedUnit(definition) ? getExtraProjectileHits(unit) : 0);
-            for (let hitIndex = 0; hitIndex < totalHits; hitIndex += 1) {
-              const hitLanded = applyDamage(unit, nearest, attackDamage);
+            const extraProjectileHits = isRangedUnit(definition) ? getExtraProjectileHits(unit) : 0;
+            const attackTargets = getAttackTargets(unit, nearest, units, definition);
+            const primaryTarget = attackTargets[0] ?? null;
+            const secondaryTargets = attackTargets.slice(1);
+            const primaryHitCount = primaryTarget ? 1 + extraProjectileHits : 0;
+
+            for (let hitIndex = 0; hitIndex < primaryHitCount; hitIndex += 1) {
+              const hitLanded = applyDamage(unit, primaryTarget, attackDamage);
               if (hitLanded) {
-                applyOnHitPassives(unit, nearest, definition);
+                applyOnHitPassives(unit, primaryTarget, definition);
               }
             }
-            unit.attackTimer = definition.attackInterval;
-            for (let projectileIndex = 0; projectileIndex < totalHits; projectileIndex += 1) {
-              const projectile = spawnProjectile(unit, nearest.x, nearest.y, definition);
+
+            for (const target of secondaryTargets) {
+              const hitLanded = applyDamage(unit, target, attackDamage);
+              if (hitLanded) {
+                applyOnHitPassives(unit, target, definition);
+              }
+            }
+
+            unit.attackTimer = effectiveAttackInterval;
+            for (let projectileIndex = 0; projectileIndex < primaryHitCount; projectileIndex += 1) {
+              const projectile = spawnProjectile(unit, primaryTarget.x, primaryTarget.y, definition);
               if (projectile) {
                 projectile.sprite.x += projectileIndex * 4;
+                matchState.addProjectile(projectile);
+              }
+            }
+
+            for (const target of secondaryTargets) {
+              const projectile = spawnProjectile(unit, target.x, target.y, definition);
+              if (projectile) {
                 matchState.addProjectile(projectile);
               }
             }
@@ -434,7 +751,7 @@ export function createCombatSystem(matchState, rules, helpers = {}) {
             unit.passiveState.attackCount = (unit.passiveState.attackCount ?? 0) + 1;
             const totalHits = 1 + (isRangedUnit(definition) ? getExtraProjectileHits(unit) : 0);
             enemyBase.hp -= attackDamage * totalHits;
-            unit.attackTimer = definition.attackInterval;
+            unit.attackTimer = effectiveAttackInterval;
             for (let projectileIndex = 0; projectileIndex < totalHits; projectileIndex += 1) {
               const projectile = spawnProjectile(unit, enemyBase.x, rules.laneY, definition);
               if (projectile) {
@@ -444,9 +761,11 @@ export function createCombatSystem(matchState, rules, helpers = {}) {
             }
           }
         } else {
+          const previousX = unit.x;
           const direction = unit.faction === "player" ? 1 : -1;
           unit.x += direction * definition.moveSpeed * deltaSeconds;
           unit.sprite.x = unit.x;
+          applyBurnMovement(unit, Math.abs(unit.x - previousX));
         }
 
         syncHealthBar(unit);

@@ -645,6 +645,282 @@ const rawItemDefinitions = [
       stunDurationSeconds: 1.1,
       cooldown: 0.3
     }
+  },
+  {
+    id: "war-horn",
+    name: "War Horn",
+    iconLabel: "WH",
+    slot: "amulet",
+    aiTags: ["tempo", "defense"],
+    marketPrice: 28,
+    inRewardPool: true,
+    offerChance: 28,
+    availableFromRegionIndex: 1,
+    description: "A battlefield horn that quickens nearby allies into a shared rhythm.",
+    attributeModifiers: {},
+    statModifiers: {
+      cost: 1
+    },
+    combatEffects: {
+      allyAttackIntervalAuras: [
+        {
+          radius: 68,
+          attackIntervalOffset: 0.1
+        }
+      ]
+    }
+  },
+  {
+    id: "dueling-sword",
+    name: "Dueling Sword",
+    iconLabel: "DS",
+    slot: "weapon",
+    aiTags: ["offense", "tempo", "antiArmor"],
+    marketPrice: 24,
+    inRewardPool: true,
+    offerChance: 38,
+    availableFromRegionIndex: 1,
+    handedness: "one-handed",
+    weaponStyle: "melee",
+    baseAttackRange: 24,
+    description: "A fast dueling blade built to slip through weak points in armor.",
+    attributeModifiers: {},
+    statModifiers: {
+      cost: 2,
+      attackDamage: 2,
+      attackInterval: -0.18,
+      piercingDamage: 4,
+      cooldown: 0.2
+    }
+  },
+  {
+    id: "saber",
+    name: "Saber",
+    iconLabel: "SR",
+    slot: "weapon",
+    aiTags: ["offense", "tempo", "burst"],
+    marketPrice: 24,
+    inRewardPool: true,
+    offerChance: 34,
+    availableFromRegionIndex: 1,
+    handedness: "one-handed",
+    weaponStyle: "melee",
+    baseAttackRange: 24,
+    description: "A curved blade that opens cuts which keep draining the target.",
+    attributeModifiers: {},
+    statModifiers: {
+      cost: 2,
+      attackDamage: 3,
+      attackInterval: -0.08,
+      cooldown: 0.2
+    },
+    combatEffects: {
+      onHitStatuses: [
+        {
+          id: "bleed",
+          chance: 0.2,
+          durationSeconds: 4,
+          damagePerSecond: 2
+        }
+      ]
+    }
+  },
+  {
+    id: "cloth-hood",
+    name: "Cloth Hood",
+    iconLabel: "CH",
+    slot: "head",
+    aiTags: ["mobility", "defense"],
+    marketPrice: 10,
+    inRewardPool: true,
+    offerChance: 50,
+    description: "A light hood with no real protection, but nimble wearers are harder to pin down.",
+    attributeModifiers: {},
+    statModifiers: {
+      cost: 1,
+      dodgeChance: 0.1
+    }
+  },
+  {
+    id: "cloth-mantle",
+    name: "Cloth Mantle",
+    iconLabel: "MT",
+    slot: "torso",
+    aiTags: ["mobility", "defense"],
+    marketPrice: 14,
+    inRewardPool: true,
+    offerChance: 45,
+    description: "A loose mantle that offers no armor, only evasive freedom.",
+    attributeModifiers: {},
+    statModifiers: {
+      cost: 1,
+      dodgeChance: 0.12,
+      moveSpeed: 2
+    }
+  },
+  {
+    id: "spiked-leather-bracers",
+    name: "Spiked Leather Bracers",
+    iconLabel: "SBR",
+    slot: "arms",
+    aiTags: ["defense", "sustain", "control"],
+    marketPrice: 18,
+    inRewardPool: true,
+    offerChance: 32,
+    availableFromRegionIndex: 1,
+    description: "Studded bracers that punish enemies for crowding too close.",
+    attributeModifiers: {},
+    statModifiers: {
+      cost: 2,
+      armor: 1
+    },
+    combatEffects: {
+      proximityDamageAuras: [
+        {
+          radius: 22,
+          intervalSeconds: 1,
+          damage: 2
+        }
+      ]
+    }
+  },
+  {
+    id: "war-hammer",
+    name: "War Hammer",
+    iconLabel: "WM",
+    slot: "weapon",
+    aiTags: ["offense", "burst", "antiArmor", "control", "frontline"],
+    marketPrice: 42,
+    inRewardPool: true,
+    offerChance: 20,
+    availableFromRegionIndex: 2,
+    handedness: "two-handed",
+    weaponStyle: "melee",
+    baseAttackRange: 26,
+    description: "A crushing two-handed hammer that smashes armor and catches clustered enemies in the swing.",
+    attributeModifiers: {},
+    statModifiers: {
+      cost: 7,
+      attackDamage: 10,
+      attackInterval: 0.6,
+      piercingDamage: 6,
+      moveSpeed: -8,
+      cooldown: 0.6,
+      stunChance: 0.14,
+      stunDurationSeconds: 1.25
+    },
+    combatEffects: {
+      attackSplash: {
+        radius: 34,
+        maxTargets: 3
+      }
+    }
+  },
+  {
+    id: "hunters-guild-signet",
+    name: "Hunter's Guild Signet",
+    iconLabel: "HG",
+    slot: "amulet",
+    aiTags: ["ranged", "tempo", "poke"],
+    marketPrice: 20,
+    inRewardPool: true,
+    offerChance: 34,
+    availableFromRegionIndex: 1,
+    description: "A signet prized by hunters that sharpens ranged tempo and reach.",
+    attributeModifiers: {},
+    statModifiers: {},
+    conditionalModifiers: [
+      {
+        combatStyle: "ranged",
+        statModifiers: {
+          attackRange: 20,
+          attackInterval: -0.12
+        }
+      }
+    ]
+  },
+  {
+    id: "bear-teeth-necklace",
+    name: "Bear Teeth Necklace",
+    iconLabel: "BT",
+    slot: "amulet",
+    aiTags: ["frontline", "offense", "tempo"],
+    marketPrice: 20,
+    inRewardPool: true,
+    offerChance: 34,
+    availableFromRegionIndex: 1,
+    description: "A brutal trophy necklace that drives melee fighters into harder, faster swings.",
+    attributeModifiers: {},
+    statModifiers: {},
+    conditionalModifiers: [
+      {
+        combatStyle: "melee",
+        statModifiers: {
+          attackDamage: 3,
+          attackInterval: -0.08
+        }
+      }
+    ]
+  },
+  {
+    id: "iron-knuckles",
+    name: "Iron Knuckles",
+    iconLabel: "IK",
+    slot: "weapon",
+    aiTags: ["tempo", "control", "frontline"],
+    marketPrice: 16,
+    inRewardPool: true,
+    offerChance: 34,
+    availableFromRegionIndex: 1,
+    handedness: "two-handed",
+    weaponStyle: "melee",
+    baseAttackRange: 18,
+    description: "Ridiculously fast metal knuckles with almost no raw stopping power.",
+    attributeModifiers: {},
+    statModifiers: {
+      cost: -1,
+      attackDamage: -8,
+      attackInterval: -0.4,
+      moveSpeed: 6,
+      stunChance: 0.03,
+      stunDurationSeconds: 0.8,
+      cooldown: -0.1
+    }
+  },
+  {
+    id: "cloth-handwraps",
+    name: "Cloth Handwraps",
+    iconLabel: "HW",
+    slot: "arms",
+    aiTags: ["tempo", "mobility"],
+    marketPrice: 8,
+    inRewardPool: true,
+    offerChance: 54,
+    description: "Simple wraps that trade protection for cleaner, faster handling.",
+    attributeModifiers: {},
+    statModifiers: {
+      attackInterval: -0.05
+    }
+  },
+  {
+    id: "metal-tower-shield",
+    name: "Metal Tower Shield",
+    iconLabel: "TSH",
+    slot: "offhand",
+    aiTags: ["defense", "frontline", "control"],
+    marketPrice: 40,
+    inRewardPool: true,
+    offerChance: 22,
+    availableFromRegionIndex: 2,
+    description: "An enormous shield with punishing weight and exceptional protection.",
+    attributeModifiers: {},
+    statModifiers: {
+      cost: 8,
+      armor: 20,
+      moveSpeed: -22,
+      attackInterval: 0.08,
+      cooldown: 0.7
+    }
   }
 ];
 

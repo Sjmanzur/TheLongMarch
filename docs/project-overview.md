@@ -35,6 +35,7 @@ Build a simple but expandable 2D browser auto-battler where the player spawns un
 - Camp progression screen with fixed unit slots built from player unit bases, a unit-sheet modal for inspection/equipment, and skill-slot drag-and-drop
 - Camp-side `H` debug modal for manual node/service launches and instant progression testing
 - Camp equipment flow with battle-reward item choices, inventory browsing, and per-unit equipment management
+- Data-driven combat items that can now add on-hit statuses, splash attacks, nearby ally attack-speed auras, and close-range damage auras
 - Node-gated service flow for battles, market visits, unit training, engineers-guild repairs/upgrades, authored events, and immediate-outcome event nodes
 - Persistent player camp HP plus an engineers-guild modal for repairs and gold-funded camp upgrades
 - Centralized generic balance tuning in `data/gameConfig.js`

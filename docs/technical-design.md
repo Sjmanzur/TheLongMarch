@@ -21,7 +21,7 @@ The prototype is intentionally split into small systems:
 - `data/campUpgrades.js`: camp-upgrade definitions, upgrade costs, levels, and AI-facing tags
 - `data/enemyAiProfiles.js`: persistent enemy commander archetypes plus profile-owned battle-preference weights and regional-respec planning modifiers for battle and meta decisions
 - `data/aiTestScenarios.js`: data-driven player loadout presets and scripted AI decision scenarios for automation, including optional profile-specific expectations
-- `data/itemDefinitions.js`: equipment-slot definitions, starter weapons, weighted reward-pool and market item definitions, region locks, and item icon metadata
+- `data/itemDefinitions.js`: equipment-slot definitions, starter weapons, weighted reward-pool and market item definitions, region locks, icon metadata, conditional melee/ranged item bonuses, and authored combat-effect payloads such as on-hit statuses, splash attacks, and auras
 - `data/runUpgrades.js`: active-skill and passive-skill upgrade trees, starter-skill pool, active-skill icon metadata, and level-resolution helpers
 - `data/unitPassiveAbilities.js`: role-aware unit-passive trees and passive-level resolution helpers
 - `src/game/scene/`: Phaser scene orchestration and rendering
@@ -34,7 +34,7 @@ The prototype is intentionally split into small systems:
 - `src/battleReportClient.js`: browser-side bridge for automatically clearing and saving battle logs into the local `reports/` folder when Vite is serving the project
 - `src/aiHarness.js`: seeded headless battle simulation, scenario probes, scorecards, automation reporting, and baseline-comparison helpers for AI iteration
 - `src/contentVisuals.js`: shared rendering helpers for skill and item icons so camp and battle read from the same content-owned metadata
-- `src/equipment.js`: equipment-instance helpers, compatibility checks, loadout normalization, and item-description utilities
+- `src/equipment.js`: equipment-instance helpers, compatibility checks, loadout normalization, conditional modifier aggregation, and item-description utilities
 - `src/enemyAi.js`: shared enemy commander scoring for battle actions, run upgrades, active-skill equips, stat growth, passive picks, hidden reward choices, and gear evaluation
 - `src/enemyBattleRoster.js`: shared translation layer that turns commander-owned enemy regional build slots into unique runtime battle definitions for spawns, cooldowns, replay, and debugging
 - `src/factionBonuses.js`: shared bonus aggregation for run passives and camp upgrades before battle boot
@@ -68,6 +68,11 @@ The prototype is intentionally split into small systems:
 - `attackRange: number`
 - `attackInterval: number`
 - `color: number`
+- `maxAttackTargets?: number`
+- `attackSplashRadius?: number`
+- `onHitStatuses?: Array<{ id: string, chance: number, durationSeconds?: number, damagePerSecond?: number, damagePerStep?: number, distanceStep?: number, thresholdHp?: number }>`
+- `allyAttackIntervalAuras?: Array<{ radius: number, attackIntervalOffset: number }>`
+- `proximityDamageAuras?: Array<{ radius: number, intervalSeconds: number, damage: number }>`
 
 - Player-side entries now act as build foundations rather than fixed classes.
 - Enemy-side entries now mirror those same shared build foundations through enemy-only ids, so both factions start from the same opening bases without colliding in runtime maps.
@@ -174,7 +179,7 @@ Notes:
 28. Player and AI can activate data-driven skills through the skill system, which applies effects and enforces cooldowns symmetrically using each faction's resolved owned active-skill definitions.
 29. Match state tracks timed faction effects, per-unit status effects, faction bonuses, and elapsed match time so temporary buffs, crowd-control, passive economy bonuses, camp-upgrade bonuses, and unit-runtime passives remain data-driven.
 30. Economy and combat systems consume merged faction bonuses to adjust income amount, income interval, kill rewards, active-skill cooldown reduction per kill, extra spawns, camp HP, unit HP, unit movement, unit regeneration, and optional camp turret attacks.
-31. Combat system updates unit movement, targeting, attacks, camp-turret fire, deaths, camp damage, kill rewards, projectile visuals, health-bar synchronization, armor and piercing resolution, dodge checks, item/passive stun chances, unit-passive effects, and same-position marching stack shading each frame.
+31. Combat system updates unit movement, targeting, attacks, camp-turret fire, deaths, camp damage, kill rewards, projectile visuals, health-bar synchronization, armor and piercing resolution, dodge checks, item/passive stun chances, generic unit-status ticking, item-driven splash attacks and auras, unit-passive effects, and same-position marching stack shading each frame.
 32. BattleScene owns pause toggling, debug shortcuts, outcome reporting, battlefield-wide skill visuals such as flashes, healing overlays, and temporary desaturation, plus automatic replay/log persistence and the browser-side batch-simulation entry point surfaced through the debug modal.
 33. During battle, match-state summary data tracks player enemy-kill counts, spared supply, rare kill-gold bounty drops, and the ending HP of both camps so victory rewards and persistent camp-state changes can be resolved in camp progression instead of hardcoded inside combat UI.
 34. On victory, the app controller awards unit-slot XP, awards player and enemy run XP, computes gold from the current campaign mission stage plus battle summary, applies any pending region-completion bonus when the cleared battle was a region exit, refreshes the market offers, generates configurable random player upgrade choices for each player run level gained, auto-levels the enemy run through commander-profile-scored upgrade selection, catches the current enemy regional build slots up against the latest mirrored player ranks, queues any unit-passive choices unlocked by new unit ranks, queues one item-reward choice set plus its matching gold-summary data for the player, adds the chosen item to inventory without auto-opening the unit-sheet modal, persists the updated player camp HP, reapplies automatic between-battle camp repair upgrades, lets the enemy choose its best hidden reward from a weighted mini-pool before auto-equipping that item if worthwhile, re-evaluates the enemy's equipped active skill against those updated regional builds, normalizes enemy camp HP back to full for the next battle, lets the enemy spend hidden gold on camp upgrades, completes the selected battle node, advances regions when an exit node is cleared, triggers a full hidden commander respec for the next region if ownership changed, and persists the updated profile. The first regional respec of a fresh run is the one exception: it seeds hidden gold immediately but suppresses pre-battle reward drafts and camp planning so battle one opens on starter-gear parity.
@@ -206,7 +211,7 @@ Notes:
 - Player unit bases and enemy unit definitions intentionally share one broad data shape, and the enemy-side definitions are now mirrored from those same shared player bases, so both factions can grow from the same opening foundations while runtime ids remain unique.
 - Unit-slot passive choices are stored on the slot separately from attributes, so future unit customization can expand without overloading the attribute system.
 - Equipment is stored as item instances inside slot loadouts plus a separate run inventory, so duplicate items and future rarity systems can be supported without flattening gear into one-off booleans.
-- Equipment hover copy, icon visuals, reward cards, inventory cards, and equipment drag/drop targets are all generated from shared item definitions, so most new items can be added without touching camp UI code.
+- Equipment hover copy, icon visuals, reward cards, inventory cards, drag/drop targets, conditional melee/ranged item bonuses, and most item-owned combat effects are all generated from shared item definitions, so most new items can be added without touching camp UI code.
 - Units, skills, passives, and items can expose optional `aiTags`, so future AI improvements can reason over content categories instead of hardcoding specific ids in multiple systems.
 - Market pricing, sell values, weighted offer chances, gold rewards, slot-unlock costs, and other generic balance knobs live in dedicated data/config helpers so camp economy tuning can grow without rewriting battle or inventory systems.
 - Camp upgrades are defined as leveled data entries and reduced to the same shared faction-bonus model as run passives, so persistent camp meta-progression can expand without branching battle logic per upgrade id.

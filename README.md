@@ -88,16 +88,18 @@ For the full beginner-safe walkthrough, read `docs/content-authoring-guide.md` f
    - `inRewardPool`
    - `attributeModifiers`
    - `statModifiers`
-3. If the item can be equipped in more than one place, also add:
+3. If the item only works for melee or ranged builds, use `conditionalModifiers` instead of hardcoding that logic in runtime.
+4. If the item needs on-hit statuses, splash attacks, or auras, author those payloads directly inside `combatEffects`.
+5. If the item can be equipped in more than one place, also add:
    - `allowedSlots`
-4. If the item is a weapon, also add:
+6. If the item is a weapon, also add:
    - `handedness`
    - `weaponStyle`
    - `baseAttackRange`
-5. `offerChance` controls how often the item can appear in market offers and post-battle reward choices relative to the other reward-pool items.
-6. If the item should be starter gear, add its id to `playerStarterEquipmentByUnitId` or `enemyStarterEquipmentByUnitId`. On the player side those keys now use base ids such as `melee-base` and `ranged-base`.
-7. If the item only uses existing modifier fields, the reward modal, inventory modal, unit sheet, drag/drop validation, and item tooltips will all update automatically.
-8. If the item introduces a brand-new stat, extend:
+7. `offerChance` controls how often the item can appear in market offers and post-battle reward choices relative to the other reward-pool items.
+8. If the item should be starter gear, add its id to `playerStarterEquipmentByUnitId` or `enemyStarterEquipmentByUnitId`. On the player side those keys now use base ids such as `melee-base` and `ranged-base`.
+9. If the item only uses existing modifier fields, conditional modifiers, or existing combat-effect payloads, the reward modal, inventory modal, unit sheet, drag/drop validation, and item tooltips will all update automatically.
+10. If the item introduces a brand-new stat or a brand-new combat-effect family, extend:
    - `src/equipment.js`
    - `src/slotAttributes.js`
    - the battle system that consumes that stat

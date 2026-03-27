@@ -498,6 +498,8 @@ No olvides agregar su starter gear aca. Si no lo haces:
 - `handedness`
 - `weaponStyle`
 - `baseAttackRange`
+- `conditionalModifiers`
+- `combatEffects`
 
 ### Quien Lee Estos Datos
 
@@ -510,6 +512,83 @@ No olvides agregar su starter gear aca. Si no lo haces:
   - iconos
 - `src/enemyAi.js`
   - valoracion de gear
+
+### Nuevos Campos Utiles Para Items Complejos
+
+- `conditionalModifiers`
+  - sirve para items que solo mejoran builds melee o solo ranged
+  - cada entrada puede tener:
+    - `combatStyle`
+    - `attributeModifiers`
+    - `statModifiers`
+    - `combatEffects`
+- `combatEffects`
+  - sirve para efectos de combate no cubiertos por `statModifiers`
+  - hoy soporta:
+    - `onHitStatuses`
+    - `attackSplash`
+    - `allyAttackIntervalAuras`
+    - `proximityDamageAuras`
+
+### Ejemplo: item condicional por estilo de combate
+
+```js
+{
+  id: "hunters-guild-signet",
+  name: "Hunter's Guild Signet",
+  iconLabel: "HG",
+  slot: "amulet",
+  aiTags: ["ranged", "tempo", "poke"],
+  marketPrice: 20,
+  inRewardPool: true,
+  offerChance: 34,
+  description: "A signet prized by hunters that sharpens ranged tempo and reach.",
+  attributeModifiers: {},
+  statModifiers: {},
+  conditionalModifiers: [
+    {
+      combatStyle: "ranged",
+      statModifiers: {
+        attackRange: 20,
+        attackInterval: -0.12
+      }
+    }
+  ]
+}
+```
+
+### Ejemplo: item con efectos de combate authored
+
+```js
+{
+  id: "war-hammer",
+  name: "War Hammer",
+  iconLabel: "WM",
+  slot: "weapon",
+  aiTags: ["offense", "burst", "antiArmor", "control", "frontline"],
+  marketPrice: 42,
+  inRewardPool: true,
+  offerChance: 20,
+  handedness: "two-handed",
+  weaponStyle: "melee",
+  baseAttackRange: 26,
+  description: "A crushing two-handed hammer that catches clustered enemies in the same swing.",
+  attributeModifiers: {},
+  statModifiers: {
+    attackDamage: 10,
+    attackInterval: 0.6,
+    piercingDamage: 6,
+    stunChance: 0.14,
+    stunDurationSeconds: 1.25
+  },
+  combatEffects: {
+    attackSplash: {
+      radius: 34,
+      maxTargets: 3
+    }
+  }
+}
+```
 
 ### Ejemplo: item no-arma
 
@@ -575,6 +654,21 @@ Tambien debes tocar:
 - `src/slotAttributes.js`
 - el sistema de batalla que use esa stat
 - tooltips/UI si hace falta mostrarla
+
+### Si Agregas Un Efecto De Combate Nuevo
+
+Tambien debes tocar:
+
+- `src/equipment.js`
+  - para agregar el campo a la agregacion de modifiers/effects
+- `src/slotAttributes.js`
+  - para exponer el valor derivado a la definicion final
+- `src/game/systems/combatSystem.js`
+  - para ejecutar el efecto real
+- `src/enemyAi.js`
+  - si quieres que la AI lo valore bien
+- tooltips/UI/debug
+  - si hace falta mostrarlo
 
 ## Agregar, Modificar O Quitar Habilidades Activas Del Jugador
 
@@ -959,7 +1053,7 @@ Debes extender:
 La generacion actual fuerza reglas estructurales:
 
 - primer nodo siempre es `battle`
-- mapa de 6 columnas con 5 lanes fijas por region
+- mapa de 10 columnas con 5 lanes fijas por region
 - 1 a 2 `market` por region
 - 2 a 6 nodos de evento totales por region
 - 0 a 1 `engineers-guild` por region

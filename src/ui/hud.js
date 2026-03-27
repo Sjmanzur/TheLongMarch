@@ -36,6 +36,57 @@ function formatEquipmentLine(definition) {
   return `Gear: ${definition.equipmentSummary ?? "None"}`;
 }
 
+function formatStatusSummaryLine(definition) {
+  const statusSummary = definition.statusSummary ?? {};
+  const lines = [];
+
+  if ((statusSummary.bleedChance ?? 0) > 0) {
+    lines.push(
+      `Bleed ${formatPercent(statusSummary.bleedChance)} for ${formatNumber(
+        statusSummary.bleedDurationSeconds ?? 0
+      )}s @ ${formatNumber(statusSummary.bleedDamagePerSecond ?? 0)}/s`
+    );
+  }
+
+  if ((statusSummary.burnChance ?? 0) > 0) {
+    lines.push(
+      `Burn ${formatPercent(statusSummary.burnChance)} for ${formatNumber(
+        statusSummary.burnDurationSeconds ?? 0
+      )}s @ ${formatNumber(statusSummary.burnDamagePerStep ?? 0)} per ${formatNumber(
+        statusSummary.burnDistanceStep ?? 0
+      )} moved`
+    );
+  }
+
+  if ((statusSummary.poisonChance ?? 0) > 0) {
+    lines.push(
+      `Poison ${formatPercent(statusSummary.poisonChance)} at ${formatNumber(
+        statusSummary.poisonThresholdHp ?? 0
+      )} HP`
+    );
+  }
+
+  return lines.length ? `Statuses: ${lines.join(" | ")}` : "Statuses: none";
+}
+
+function formatAuraLine(definition) {
+  const lines = [];
+
+  if ((definition.allyAttackIntervalAuraBonus ?? 0) > 0) {
+    lines.push(
+      `Allies attack ${formatNumber(definition.allyAttackIntervalAuraBonus, 2)}s faster nearby`
+    );
+  }
+
+  if ((definition.proximityAuraDamagePerSecond ?? 0) > 0) {
+    lines.push(
+      `Adjacent enemies take ${formatNumber(definition.proximityAuraDamagePerSecond, 2)}/s`
+    );
+  }
+
+  return lines.length ? `Auras: ${lines.join(" | ")}` : "Auras: none";
+}
+
 function buildDetailGrid(rows, singleColumn = false) {
   return `
     <div class="battle-detail-grid ${singleColumn ? "single-column" : ""}">
@@ -89,9 +140,12 @@ function unitDetailMarkup(slot) {
       { label: "Armor", value: formatNumber(definition.armor ?? 0) },
       { label: "Pierce", value: formatNumber(definition.piercingDamage ?? 0) },
       { label: "Dodge", value: formatPercent(definition.dodgeChance ?? 0) },
-      { label: "Stun", value: formatPercent(definition.stunChance ?? 0) }
+      { label: "Stun", value: formatPercent(definition.stunChance ?? 0) },
+      { label: "Targets", value: formatNumber(definition.maxAttackTargets ?? 1) }
     ])}
     <p class="battle-detail-secondary">${formatEquipmentLine(definition)}</p>
+    <p class="battle-detail-secondary">${formatStatusSummaryLine(definition)}</p>
+    <p class="battle-detail-secondary">${formatAuraLine(definition)}</p>
     <p class="battle-detail-secondary">${formatPassiveLine(definition.passiveDefinitions)}</p>
   `;
 }
@@ -289,6 +343,7 @@ function renderEnemyUnitCards(target, definitions, cooldowns = {}) {
           { label: "Pierce", value: formatNumber(definition.piercingDamage ?? 0) },
           { label: "Dodge", value: formatPercent(definition.dodgeChance ?? 0) },
           { label: "Stun", value: formatPercent(definition.stunChance ?? 0) },
+          { label: "Targets", value: formatNumber(definition.maxAttackTargets ?? 1) },
           { label: "Build Role", value: definition.buildRole ?? "None" }
         ])}
       </div>
@@ -302,6 +357,8 @@ function renderEnemyUnitCards(target, definitions, cooldowns = {}) {
       </div>
       <div class="debug-tag-strip">
         <span><strong>Gear</strong> ${equipmentNames.length ? equipmentNames.join(" | ") : "None"}</span>
+        <span><strong>Statuses</strong> ${formatStatusSummaryLine(definition).replace("Statuses: ", "")}</span>
+        <span><strong>Auras</strong> ${formatAuraLine(definition).replace("Auras: ", "")}</span>
         <span><strong>Passives</strong> ${passiveNames.length ? passiveNames.join(", ") : "None"}</span>
         <span><strong>AI Tags</strong> ${aiTags.length ? aiTags.join(", ") : "None"}</span>
       </div>

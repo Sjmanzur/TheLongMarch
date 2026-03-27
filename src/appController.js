@@ -378,6 +378,45 @@ function formatPercent(value) {
   return `${Math.round((Number(value) || 0) * 100)}%`;
 }
 
+function describeDerivedStatusSummary(definition) {
+  const statusSummary = definition?.statusSummary ?? {};
+  const lines = [];
+
+  if ((statusSummary.bleedChance ?? 0) > 0) {
+    lines.push(
+      `Bleed ${formatPercent(statusSummary.bleedChance)} for ${statusSummary.bleedDurationSeconds ?? 0}s at ${statusSummary.bleedDamagePerSecond ?? 0}/s`
+    );
+  }
+
+  if ((statusSummary.burnChance ?? 0) > 0) {
+    lines.push(
+      `Burn ${formatPercent(statusSummary.burnChance)} for ${statusSummary.burnDurationSeconds ?? 0}s at ${statusSummary.burnDamagePerStep ?? 0} per ${statusSummary.burnDistanceStep ?? 0} moved`
+    );
+  }
+
+  if ((statusSummary.poisonChance ?? 0) > 0) {
+    lines.push(
+      `Poison ${formatPercent(statusSummary.poisonChance)} at ${statusSummary.poisonThresholdHp ?? 0} HP`
+    );
+  }
+
+  return lines;
+}
+
+function describeDerivedAuraSummary(definition) {
+  const lines = [];
+
+  if ((definition?.allyAttackIntervalAuraBonus ?? 0) > 0) {
+    lines.push(`Nearby allies attack ${definition.allyAttackIntervalAuraBonus.toFixed(2)}s faster`);
+  }
+
+  if ((definition?.proximityAuraDamagePerSecond ?? 0) > 0) {
+    lines.push(`Adjacent enemies take ${definition.proximityAuraDamagePerSecond.toFixed(2)} damage per second`);
+  }
+
+  return lines;
+}
+
 function getAttributeLabel(attributeKey) {
   return SLOT_ATTRIBUTE_DEFINITIONS.find((entry) => entry.key === attributeKey)?.label ?? attributeKey;
 }
@@ -671,11 +710,20 @@ function createUnitDetailMarkup(slot, factionBonuses = null) {
     definition.attackRange >= 80
       ? `<div class="unit-stat-row"><span>Range</span><strong>${definition.attackRange}</strong></div>`
       : "",
+    `<div class="unit-stat-row"><span>Armor</span><strong>${definition.armor ?? 0}</strong></div>`,
+    `<div class="unit-stat-row"><span>Pierce</span><strong>${definition.piercingDamage ?? 0}</strong></div>`,
+    `<div class="unit-stat-row"><span>Dodge</span><strong>${formatPercent(definition.dodgeChance ?? 0)}</strong></div>`,
+    `<div class="unit-stat-row"><span>Stun</span><strong>${formatPercent(definition.stunChance ?? 0)}</strong></div>`,
+    (definition.maxAttackTargets ?? 1) > 1
+      ? `<div class="unit-stat-row"><span>Targets</span><strong>${definition.maxAttackTargets}</strong></div>`
+      : "",
     `<div class="unit-stat-row"><span>Cost</span><strong>${definition.cost}</strong></div>`,
     `<div class="unit-stat-row"><span>Cooldown</span><strong>${formatSeconds(definition.cooldown)}</strong></div>`
   ]
     .filter(Boolean)
     .join("");
+  const statusLines = describeDerivedStatusSummary(definition);
+  const auraLines = describeDerivedAuraSummary(definition);
 
   return `
     <div class="unit-sheet-inline-meta">
@@ -708,6 +756,16 @@ function createUnitDetailMarkup(slot, factionBonuses = null) {
       <section class="unit-sheet-detail-group">
         <span class="status-label">Unit Info</span>
         <div class="unit-stat-grid compact-detail-grid compact-camp-grid unit-sheet-stat-grid unit-sheet-info-grid">${extendedRows}</div>
+        ${
+          statusLines.length || auraLines.length
+            ? `
+              <div class="camp-detail-copy">
+                ${statusLines.length ? `<p><strong>Statuses:</strong> ${statusLines.join(" | ")}</p>` : ""}
+                ${auraLines.length ? `<p><strong>Auras:</strong> ${auraLines.join(" | ")}</p>` : ""}
+              </div>
+            `
+            : ""
+        }
       </section>
     </div>
   `;

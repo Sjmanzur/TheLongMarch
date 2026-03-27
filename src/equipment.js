@@ -194,8 +194,114 @@ export function getCombatStyleFromEquipment(definition, loadout) {
   return definition.attackRange >= 80 ? "ranged" : "melee";
 }
 
+function createEmptyCombatEffectTotals() {
+  return {
+    attackSplashRadius: 0,
+    maxAttackTargets: 1,
+    onHitStatuses: [],
+    allyAttackIntervalAuras: [],
+    proximityDamageAuras: []
+  };
+}
+
+function normalizeStatusPayload(statusEffect) {
+  if (!statusEffect || typeof statusEffect.id !== "string") {
+    return null;
+  }
+
+  return {
+    id: statusEffect.id,
+    chance: Math.max(0, Number(statusEffect.chance) || 0),
+    durationSeconds: Math.max(0, Number(statusEffect.durationSeconds) || 0),
+    damagePerSecond: Math.max(0, Number(statusEffect.damagePerSecond) || 0),
+    damagePerStep: Math.max(0, Number(statusEffect.damagePerStep) || 0),
+    distanceStep: Math.max(0, Number(statusEffect.distanceStep) || 0),
+    thresholdHp: Math.max(0, Number(statusEffect.thresholdHp) || 0)
+  };
+}
+
+function normalizeAttackIntervalAura(aura) {
+  if (!aura) {
+    return null;
+  }
+
+  return {
+    radius: Math.max(0, Number(aura.radius) || 0),
+    attackIntervalOffset: Math.max(0, Number(aura.attackIntervalOffset) || 0)
+  };
+}
+
+function normalizeProximityDamageAura(aura) {
+  if (!aura) {
+    return null;
+  }
+
+  return {
+    radius: Math.max(0, Number(aura.radius) || 0),
+    intervalSeconds: Math.max(0.1, Number(aura.intervalSeconds) || 1),
+    damage: Math.max(0, Number(aura.damage) || 0)
+  };
+}
+
+function applyModifierBundleToTotals(totals, bundle = {}) {
+  for (const [key, value] of Object.entries(bundle.attributeModifiers ?? {})) {
+    totals.attributeModifiers[key] += Number(value) || 0;
+  }
+
+  for (const [key, value] of Object.entries(bundle.statModifiers ?? {})) {
+    if (key in totals.statModifiers) {
+      totals.statModifiers[key] += Number(value) || 0;
+    }
+  }
+
+  const attackSplash = bundle.combatEffects?.attackSplash ?? null;
+  if (attackSplash) {
+    totals.combatEffects.attackSplashRadius = Math.max(
+      totals.combatEffects.attackSplashRadius,
+      Math.max(0, Number(attackSplash.radius) || 0)
+    );
+    totals.combatEffects.maxAttackTargets = Math.max(
+      totals.combatEffects.maxAttackTargets,
+      Math.max(1, Number(attackSplash.maxTargets) || 1)
+    );
+  }
+
+  for (const statusEffect of bundle.combatEffects?.onHitStatuses ?? []) {
+    const normalizedStatus = normalizeStatusPayload(statusEffect);
+    if (normalizedStatus) {
+      totals.combatEffects.onHitStatuses.push(normalizedStatus);
+    }
+  }
+
+  for (const aura of bundle.combatEffects?.allyAttackIntervalAuras ?? []) {
+    const normalizedAura = normalizeAttackIntervalAura(aura);
+    if (normalizedAura && normalizedAura.attackIntervalOffset > 0 && normalizedAura.radius > 0) {
+      totals.combatEffects.allyAttackIntervalAuras.push(normalizedAura);
+    }
+  }
+
+  for (const aura of bundle.combatEffects?.proximityDamageAuras ?? []) {
+    const normalizedAura = normalizeProximityDamageAura(aura);
+    if (normalizedAura && normalizedAura.damage > 0 && normalizedAura.radius > 0) {
+      totals.combatEffects.proximityDamageAuras.push(normalizedAura);
+    }
+  }
+}
+
+function doesConditionalBundleApply(bundle, context = {}) {
+  if (!bundle) {
+    return false;
+  }
+
+  if (bundle.combatStyle && bundle.combatStyle !== context.combatStyle) {
+    return false;
+  }
+
+  return true;
+}
+
 // These totals feed slot-derived combat stats during battle boot and unit-sheet inspection.
-export function getEquipmentModifierTotals(loadout) {
+export function getEquipmentModifierTotals(loadout, context = {}) {
   const totals = {
     attributeModifiers: {
       strength: 0,
@@ -217,7 +323,8 @@ export function getEquipmentModifierTotals(loadout) {
       stunChance: 0,
       stunDurationSeconds: 0
     },
-    weapon: null
+    weapon: null,
+    combatEffects: createEmptyCombatEffectTotals()
   };
 
   for (const entry of getEquipmentEntries(loadout)) {
@@ -229,16 +336,101 @@ export function getEquipmentModifierTotals(loadout) {
       totals.weapon = entry.definition;
     }
 
-    for (const [key, value] of Object.entries(entry.definition.attributeModifiers ?? {})) {
-      totals.attributeModifiers[key] += Number(value) || 0;
-    }
+    applyModifierBundleToTotals(totals, entry.definition);
 
-    for (const [key, value] of Object.entries(entry.definition.statModifiers ?? {})) {
-      totals.statModifiers[key] += Number(value) || 0;
+    for (const bundle of entry.definition.conditionalModifiers ?? []) {
+      if (!doesConditionalBundleApply(bundle, context)) {
+        continue;
+      }
+
+      applyModifierBundleToTotals(totals, bundle);
     }
   }
 
   return totals;
+}
+
+function formatAttackSpeedModifier(value) {
+  if (!value) {
+    return null;
+  }
+
+  return Number((-value).toFixed(2));
+}
+
+function pushModifierLine(lines, label, value, suffix = "") {
+  if (!value) {
+    return;
+  }
+
+  const prefix = value > 0 ? "+" : "";
+  lines.push(`${label} ${prefix}${value}${suffix}`);
+}
+
+function appendBundleDescriptionLines(lines, bundle = {}, prefix = "") {
+  const stats = bundle.statModifiers ?? {};
+  const attributes = bundle.attributeModifiers ?? {};
+  const labelPrefix = prefix ? `${prefix} ` : "";
+
+  pushModifierLine(lines, `${labelPrefix}Cost`, stats.cost);
+  pushModifierLine(lines, `${labelPrefix}Armor`, stats.armor);
+  pushModifierLine(lines, `${labelPrefix}Damage`, stats.attackDamage);
+  pushModifierLine(lines, `${labelPrefix}Attack Speed`, formatAttackSpeedModifier(stats.attackInterval));
+  pushModifierLine(lines, `${labelPrefix}Move Speed`, stats.moveSpeed);
+  pushModifierLine(lines, `${labelPrefix}Cooldown`, stats.cooldown, "s");
+  pushModifierLine(lines, `${labelPrefix}Max HP`, stats.maxHp);
+  pushModifierLine(lines, `${labelPrefix}Range`, stats.attackRange);
+  pushModifierLine(lines, `${labelPrefix}Piercing`, stats.piercingDamage);
+  pushModifierLine(lines, `${labelPrefix}Dodge`, Math.round((stats.dodgeChance ?? 0) * 100), "%");
+  pushModifierLine(lines, `${labelPrefix}Stun`, Math.round((stats.stunChance ?? 0) * 100), "%");
+
+  for (const [attributeKey, value] of Object.entries(attributes)) {
+    if (!value) {
+      continue;
+    }
+    const label = attributeKey.charAt(0).toUpperCase() + attributeKey.slice(1);
+    pushModifierLine(lines, `${labelPrefix}${label}`, value);
+  }
+
+  const attackSplash = bundle.combatEffects?.attackSplash ?? null;
+  if ((attackSplash?.maxTargets ?? 1) > 1) {
+    lines.push(
+      `${labelPrefix}Hits up to ${Math.max(1, Number(attackSplash.maxTargets) || 1)} targets`
+    );
+  }
+
+  for (const statusEffect of bundle.combatEffects?.onHitStatuses ?? []) {
+    const chancePercent = Math.round(Math.max(0, Number(statusEffect.chance) || 0) * 100);
+    if (chancePercent <= 0) {
+      continue;
+    }
+
+    if (statusEffect.id === "bleed") {
+      lines.push(
+        `${labelPrefix}${chancePercent}% Bleed: ${statusEffect.damagePerSecond ?? 0}/s for ${statusEffect.durationSeconds ?? 0}s`
+      );
+    } else if (statusEffect.id === "burn") {
+      lines.push(
+        `${labelPrefix}${chancePercent}% Burn: ${statusEffect.damagePerStep ?? 0} per ${statusEffect.distanceStep ?? 0} moved`
+      );
+    } else if (statusEffect.id === "poison") {
+      lines.push(
+        `${labelPrefix}${chancePercent}% Poison: dies at ${statusEffect.thresholdHp ?? 0} HP`
+      );
+    }
+  }
+
+  for (const aura of bundle.combatEffects?.allyAttackIntervalAuras ?? []) {
+    lines.push(
+      `${labelPrefix}Aura: nearby allies attack ${Number(aura.attackIntervalOffset ?? 0).toFixed(2)}s faster`
+    );
+  }
+
+  for (const aura of bundle.combatEffects?.proximityDamageAuras ?? []) {
+    lines.push(
+      `${labelPrefix}Aura: adjacent enemies take ${aura.damage ?? 0} damage every ${aura.intervalSeconds ?? 1}s`
+    );
+  }
 }
 
 export function canEquipItemOnLoadout(loadout, itemDefinition, targetSlotKey = null) {
@@ -328,35 +520,11 @@ export function describeItemModifiers(itemDefinition) {
   }
 
   const lines = [];
-  const stats = itemDefinition.statModifiers ?? {};
-  const attributes = itemDefinition.attributeModifiers ?? {};
+  appendBundleDescriptionLines(lines, itemDefinition);
 
-  const addLine = (label, value, suffix = "") => {
-    if (!value) {
-      return;
-    }
-    const prefix = value > 0 ? "+" : "";
-    lines.push(`${label} ${prefix}${value}${suffix}`);
-  };
-
-  addLine("Cost", stats.cost);
-  addLine("Armor", stats.armor);
-  addLine("Damage", stats.attackDamage);
-  addLine("Attack Speed", Number((-stats.attackInterval).toFixed(2)));
-  addLine("Move Speed", stats.moveSpeed);
-  addLine("Cooldown", stats.cooldown, "s");
-  addLine("Max HP", stats.maxHp);
-  addLine("Range", stats.attackRange);
-  addLine("Piercing", stats.piercingDamage);
-  addLine("Dodge", Math.round((stats.dodgeChance ?? 0) * 100), "%");
-  addLine("Stun", Math.round((stats.stunChance ?? 0) * 100), "%");
-
-  for (const [attributeKey, value] of Object.entries(attributes)) {
-    if (!value) {
-      continue;
-    }
-    const label = attributeKey.charAt(0).toUpperCase() + attributeKey.slice(1);
-    addLine(label, value);
+  for (const bundle of itemDefinition.conditionalModifiers ?? []) {
+    const prefix = bundle.combatStyle ? `${bundle.combatStyle === "ranged" ? "Ranged" : "Melee"} Only:` : "";
+    appendBundleDescriptionLines(lines, bundle, prefix);
   }
 
   if (itemDefinition.slot === "weapon") {

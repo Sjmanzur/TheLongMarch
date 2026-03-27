@@ -65,6 +65,7 @@ function deriveBuildAiTags(
   derivedStats
 ) {
   const tags = new Set(definition?.aiTags ?? []);
+  const statusSummary = derivedStats.statusSummary ?? {};
 
   tags.add(combatStyle === "ranged" ? "ranged" : "frontline");
 
@@ -97,6 +98,29 @@ function deriveBuildAiTags(
     tags.add("control");
   }
 
+  if ((derivedStats.maxAttackTargets ?? 1) > 1) {
+    tags.add("burst");
+    tags.add("offense");
+  }
+
+  if ((derivedStats.allyAttackIntervalAuraBonus ?? 0) > 0) {
+    tags.add("tempo");
+  }
+
+  if ((derivedStats.proximityAuraDamagePerSecond ?? 0) > 0) {
+    tags.add("defense");
+    tags.add("sustain");
+  }
+
+  if ((statusSummary.bleedChance ?? 0) > 0 || (statusSummary.burnChance ?? 0) > 0) {
+    tags.add("offense");
+  }
+
+  if ((statusSummary.poisonChance ?? 0) > 0) {
+    tags.add("burst");
+    tags.add("antiArmor");
+  }
+
   if (
     passiveDefinitions.some(
       (passive) =>
@@ -111,16 +135,81 @@ function deriveBuildAiTags(
   return [...tags];
 }
 
+function summarizeOnHitStatuses(statusEffects = []) {
+  const summary = {
+    bleedChance: 0,
+    bleedDamagePerSecond: 0,
+    bleedDurationSeconds: 0,
+    burnChance: 0,
+    burnDamagePerStep: 0,
+    burnDistanceStep: 0,
+    burnDurationSeconds: 0,
+    poisonChance: 0,
+    poisonThresholdHp: 0,
+    poisonDurationSeconds: 0
+  };
+
+  const accumulateChance = (current, next) => 1 - (1 - current) * (1 - next);
+
+  for (const statusEffect of statusEffects) {
+    if (!statusEffect?.id) {
+      continue;
+    }
+
+    if (statusEffect.id === "bleed") {
+      summary.bleedChance = accumulateChance(summary.bleedChance, statusEffect.chance ?? 0);
+      summary.bleedDamagePerSecond = Math.max(
+        summary.bleedDamagePerSecond,
+        Number(statusEffect.damagePerSecond) || 0
+      );
+      summary.bleedDurationSeconds = Math.max(
+        summary.bleedDurationSeconds,
+        Number(statusEffect.durationSeconds) || 0
+      );
+    } else if (statusEffect.id === "burn") {
+      summary.burnChance = accumulateChance(summary.burnChance, statusEffect.chance ?? 0);
+      summary.burnDamagePerStep = Math.max(
+        summary.burnDamagePerStep,
+        Number(statusEffect.damagePerStep) || 0
+      );
+      const distanceStep = Math.max(0, Number(statusEffect.distanceStep) || 0);
+      if (distanceStep > 0) {
+        summary.burnDistanceStep =
+          summary.burnDistanceStep > 0
+            ? Math.min(summary.burnDistanceStep, distanceStep)
+            : distanceStep;
+      }
+      summary.burnDurationSeconds = Math.max(
+        summary.burnDurationSeconds,
+        Number(statusEffect.durationSeconds) || 0
+      );
+    } else if (statusEffect.id === "poison") {
+      summary.poisonChance = accumulateChance(summary.poisonChance, statusEffect.chance ?? 0);
+      summary.poisonThresholdHp = Math.max(
+        summary.poisonThresholdHp,
+        Number(statusEffect.thresholdHp) || 0
+      );
+      summary.poisonDurationSeconds = Math.max(
+        summary.poisonDurationSeconds,
+        Number(statusEffect.durationSeconds) || 0
+      );
+    }
+  }
+
+  return summary;
+}
+
 export function deriveUnitDefinition(definition, slot) {
   const baseAttributes = sanitizeSlotAttributes(slot?.attributes);
-  const equipmentTotals = getEquipmentModifierTotals(slot?.equipment);
   const effectiveAttributes = {
-    strength: baseAttributes.strength + (equipmentTotals.attributeModifiers.strength ?? 0),
-    agility: baseAttributes.agility + (equipmentTotals.attributeModifiers.agility ?? 0),
-    dexterity: baseAttributes.dexterity + (equipmentTotals.attributeModifiers.dexterity ?? 0),
-    vitality: baseAttributes.vitality + (equipmentTotals.attributeModifiers.vitality ?? 0)
+    ...baseAttributes
   };
   const combatStyle = getCombatStyleFromEquipment(definition, slot?.equipment);
+  const equipmentTotals = getEquipmentModifierTotals(slot?.equipment, { combatStyle });
+  effectiveAttributes.strength += equipmentTotals.attributeModifiers.strength ?? 0;
+  effectiveAttributes.agility += equipmentTotals.attributeModifiers.agility ?? 0;
+  effectiveAttributes.dexterity += equipmentTotals.attributeModifiers.dexterity ?? 0;
+  effectiveAttributes.vitality += equipmentTotals.attributeModifiers.vitality ?? 0;
   const isRanged = combatStyle === "ranged";
   const baseAttackRange =
     equipmentTotals.weapon?.weaponStyle === "ranged"
@@ -129,6 +218,16 @@ export function deriveUnitDefinition(definition, slot) {
         ? Math.min(definition.attackRange, equipmentTotals.weapon.baseAttackRange ?? 24)
         : definition.attackRange;
   const passiveDefinitions = getResolvedUnitPassives(slot, definition);
+  const statusSummary = summarizeOnHitStatuses(equipmentTotals.combatEffects.onHitStatuses);
+  const allyAttackIntervalAuraBonus = equipmentTotals.combatEffects.allyAttackIntervalAuras.reduce(
+    (sum, aura) => sum + (Number(aura.attackIntervalOffset) || 0),
+    0
+  );
+  const proximityAuraDamagePerSecond = equipmentTotals.combatEffects.proximityDamageAuras.reduce(
+    (sum, aura) =>
+      sum + (Number(aura.damage) || 0) / Math.max(0.1, Number(aura.intervalSeconds) || 1),
+    0
+  );
   const passiveStunChance = passiveDefinitions
     .filter((passive) => passive.type === "stunning-blows")
     .reduce((sum, passive) => sum + (passive.chance ?? 0), 0);
@@ -181,9 +280,17 @@ export function deriveUnitDefinition(definition, slot) {
     equipmentDefinitions: getEquipmentEntries(slot?.equipment),
     equipmentSummary: getEquipmentSummary(slot?.equipment),
     maxHp: definition.maxHp + maxHpBonus + (equipmentTotals.statModifiers.maxHp ?? 0),
+    maxAttackTargets: Math.max(1, equipmentTotals.combatEffects.maxAttackTargets ?? 1),
     moveSpeed: Math.max(8, definition.moveSpeed + moveSpeedBonus + (equipmentTotals.statModifiers.moveSpeed ?? 0)),
+    onHitStatuses: equipmentTotals.combatEffects.onHitStatuses.map((statusEffect) => ({ ...statusEffect })),
     passiveDefinitions,
     piercingDamage,
+    proximityDamageAuras: equipmentTotals.combatEffects.proximityDamageAuras.map((aura) => ({ ...aura })),
+    proximityAuraDamagePerSecond: Number(proximityAuraDamagePerSecond.toFixed(2)),
+    attackSplashRadius: Math.max(0, equipmentTotals.combatEffects.attackSplashRadius ?? 0),
+    allyAttackIntervalAuras: equipmentTotals.combatEffects.allyAttackIntervalAuras.map((aura) => ({ ...aura })),
+    allyAttackIntervalAuraBonus: Number(allyAttackIntervalAuraBonus.toFixed(2)),
+    statusSummary,
     stunChance,
     stunDurationSeconds
   };
