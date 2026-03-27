@@ -1,0 +1,69 @@
+# Project Overview
+
+## Vision
+
+Build a simple but expandable 2D browser auto-battler where the player spawns units to defend their base and destroy an enemy base controlled by AI.
+
+## Golden Rules
+
+1. Documentation is the primary source of truth for project context.
+2. Scalability matters from the beginning, even when mechanics stay simple.
+
+## Pillars
+
+- Readable, documented systems over fast but brittle implementation.
+- Data-driven gameplay definitions so content can expand without rewriting core systems.
+- Short feedback loops with a playable browser prototype.
+- Modular systems for economy, spawning, combat, AI, and match flow.
+- A restrained medieval fantasy presentation that supports the theme without overcomplicating the prototype.
+
+## Target Platform
+
+- Desktop browser
+
+## Genre
+
+- 2D side-view lane auto-battler / base-defense prototype
+
+## Current Scope
+
+- Main menu screen
+- Configuration screen
+- Camp screen
+- Local browser persistence for camp and run progress
+- A generated war-path campaign with 4 themed regions, region-end rewards, and an entry-to-exit Slay-the-Spire-style route from camp on a fixed 5-lane map where each internal step rolls 3 to 5 nodes, each node can branch into 1 to 3 connections on the next step, and the full regional graph stays visible for path planning
+- Camp progression screen with fixed unit slots built from player unit bases, a unit-sheet modal for inspection/equipment, and skill-slot drag-and-drop
+- Camp-side `H` debug modal for manual node/service launches and instant progression testing
+- Camp equipment flow with battle-reward item choices, inventory browsing, and per-unit equipment management
+- Node-gated service flow for battles, market visits, unit training, engineers-guild repairs/upgrades, authored events, and immediate-outcome event nodes
+- Persistent player camp HP plus an engineers-guild modal for repairs and gold-funded camp upgrades
+- Centralized generic balance tuning in `data/gameConfig.js`
+- Content-owned icon metadata for active skills and items so new content can be added without extra UI wiring
+- Persistent gold rewards, region-end bonus rewards, a weighted camp market with owned-item offer penalties and region-based item locks, and gold-based slot unlocking
+- Player run leveling with random level-up choices between active and passive skills
+- Enemy commander profiles with utility-scored battle decisions, run upgrades, and equipment choices
+- Region-persistent enemy build slots that now start from the same shared melee/ranged bases as the player, while keeping commander-owned attributes, passives, equipment, and build-role intent across battles within the current region
+- Full enemy regional planning that now gives each commander its own hidden gold, run build, camp-upgrade plan, gear drafts, and doctrine respec when a new region commander takes over
+- Battle-time enemy spawns now come from those real regional build slots, each with its own runtime cooldown identity, instead of a single abstract shared roster id
+- Faster enemy decision retries plus stronger pressure-aware skill, spawn, and equipment scoring
+- Automatic battle-log export into the local `reports/` folder while running through Vite, plus automatic cleanup of older logs when a fresh run starts
+- Enemy-focused battle debug modal plus darker readability shading for stacked marching units
+- Seeded CLI AI automation with profile sweeps, scenario probes, scorecards, JSON reporting, and optional baseline comparison
+- Enemy post-battle camp-upgrade planning
+- Enemy run leveling with profile-driven upgrade choices and one equipped active skill
+- Unit-slot rank progression with attribute allocation
+- Unit-slot passive-ability progression with role-aware random choices every 3 ranks
+- One lane
+- One player resource
+- AI enemy
+- Two camps
+- Two shared opening unit bases mirrored by both factions
+
+## Non-Goals For v1
+
+- Multiplayer networking
+- Multiple lanes
+- Large permanent tech trees beyond the current per-run upgrade prototype
+- Hero abilities
+- Cloud or account-based save progression
+- Final art or audio polish
