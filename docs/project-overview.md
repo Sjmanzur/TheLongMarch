@@ -34,14 +34,15 @@ Build a simple but expandable 2D browser auto-battler where the player spawns un
 - A generated war-path campaign with 4 themed regions, region-end rewards, and an entry-to-exit Slay-the-Spire-style route from camp on a fixed 5-lane map where each internal step rolls 3 to 5 nodes, each node can branch into 1 to 3 connections on the next step, and the full regional graph stays visible for path planning
 - Camp progression screen with fixed unit slots built from player unit bases, a unit-sheet modal for inspection/equipment, and skill-slot drag-and-drop
 - Camp-side `H` debug modal for manual node/service launches and instant progression testing
-- Camp equipment flow with battle-reward item choices, inventory browsing, and per-unit equipment management
+- Camp equipment flow with battle-reward item choices, inventory browsing, drag-to-unequip handling, and per-unit equipment management
 - Data-driven combat items that can now add on-hit statuses, splash attacks, nearby ally attack-speed auras, and close-range damage auras
-- Node-gated service flow for battles, market visits, unit training, engineers-guild repairs/upgrades, authored events, and immediate-outcome event nodes
+- Node-gated service flow for battles, per-visit-restocking market visits, unit training, engineers-guild repairs/upgrades, authored `?` event nodes, and immediate-outcome `?` event nodes
 - Persistent player camp HP plus an engineers-guild modal for repairs and gold-funded camp upgrades
+- Player run level-ups now also restore camp HP, and clearing a full region now fully repairs the player camp
 - Centralized generic balance tuning in `data/gameConfig.js`
 - Content-owned icon metadata for active skills and items so new content can be added without extra UI wiring
-- Persistent gold rewards, region-end bonus rewards, a weighted camp market with owned-item offer penalties and region-based item locks, and gold-based slot unlocking
-- Player run leveling with random level-up choices between active and passive skills
+- Persistent gold rewards, region-end bonus rewards, a weighted camp market with owned-item offer penalties, region-based item locks, visit-based restocks, and gold-based slot unlocking with catch-up slot progression
+- Player run leveling with random level-up choices between active and passive skills, including the new enemy-conversion active skill path
 - Enemy commander profiles with utility-scored battle decisions, run upgrades, and equipment choices
 - Region-persistent enemy build slots that now start from the same shared melee/ranged bases as the player, while keeping commander-owned attributes, passives, equipment, and build-role intent across battles within the current region
 - Full enemy regional planning that now gives each commander its own hidden gold, run build, camp-upgrade plan, gear drafts, and doctrine respec when a new region commander takes over
@@ -55,7 +56,8 @@ Build a simple but expandable 2D browser auto-battler where the player spawns un
 - Unit-slot rank progression with attribute allocation
 - Unit-slot passive-ability progression with role-aware random choices every 3 ranks
 - One lane
-- One player resource
+- One player resource that now scales upward across campaign progress through higher per-tick battle income and richer build-based kill rewards
+- Offhand-capable weapons stay usable, but they operate at half effectiveness when carried in the off hand
 - AI enemy
 - Two camps
 - Two shared opening unit bases mirrored by both factions

@@ -36,16 +36,16 @@ export const campaignNodeDefinitions = [
   },
   {
     id: "event",
-    name: "Event",
-    shortLabel: "Event",
+    name: "?",
+    shortLabel: "?",
     actionLabel: "Resolve Event",
     description: "A structured encounter with several choices, success odds, and consequences.",
     tags: ["risk", "choice", "story"]
   },
   {
     id: "random-event",
-    name: "Event",
-    shortLabel: "Event",
+    name: "?",
+    shortLabel: "?",
     actionLabel: "Resolve Event",
     description: "A sudden turn on the road that resolves immediately and pushes the march onward.",
     tags: ["swing", "risk", "surprise"]

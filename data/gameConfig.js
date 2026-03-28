@@ -5,12 +5,18 @@ export const battleBalance = {
   playerStartingResource: 40,
   playerMaxResource: 100,
   playerResourceTickAmount: 10,
+  playerResourceTickAmountPerStageStep: 2,
   playerResourceTickIntervalSeconds: 5,
   enemyStartingResource: 40,
   enemyMaxResource: 100,
   enemyResourceTickAmount: 10,
+  enemyResourceTickAmountPerStageStep: 2,
   enemyResourceTickIntervalSeconds: 5,
+  resourceTickStageStep: 2,
   startingSkillCooldownRatio: 1,
+  offhandWeaponEffectivenessMultiplier: 0.5,
+  unitKillRewardEquipmentValueDivisor: 24,
+  unitKillRewardPerRank: 0.75,
   aiDecisionIntervalMs: 900,
   laneY: 280,
   unitCollisionRange: 18,
@@ -42,7 +48,7 @@ export const campUpgradeBalance = {
       goldCost: 20
     },
     full: {
-      hpPerGold: 200
+      hpPerGold: 6
     }
   }
 };
@@ -65,6 +71,7 @@ export const playerRunBalance = {
   startingNextLevelXp: 1,
   xpPerVictory: 1,
   nextLevelXpGrowth: 1,
+  campHpPerLevelGain: 25,
   upgradeChoiceCount: 3,
   upgradeChoiceGoldReward: 30
 };
@@ -103,7 +110,8 @@ export const campaignBalance = {
     playerRunXpBase: 1,
     playerRunXpPerRegion: 1,
     unitSlotXpBase: 2,
-    unitSlotXpPerRegion: 1
+    unitSlotXpPerRegion: 1,
+    healCampToFull: true
   }
 };
 

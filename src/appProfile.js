@@ -518,6 +518,7 @@ function sanitizeRewardSummary(rawSummary) {
         gold: Math.max(0, Number(rawSummary.regionCompletionBonus.gold) || 0),
         playerRunXp: Math.max(0, Number(rawSummary.regionCompletionBonus.playerRunXp) || 0),
         unitSlotXp: Math.max(0, Number(rawSummary.regionCompletionBonus.unitSlotXp) || 0),
+        healCampToFull: rawSummary.regionCompletionBonus.healCampToFull !== false,
         label:
           typeof rawSummary.regionCompletionBonus.label === "string"
             ? rawSummary.regionCompletionBonus.label
@@ -599,8 +600,30 @@ function createMarketOfferSet(randomFn = Math.random, offerContext = {}) {
   return fillUniqueItemIds([], MARKET_OFFER_COUNT, randomFn, [], offerContext);
 }
 
+function sanitizeCurrentOfferItemIds(rawItemIds, offerContext = {}) {
+  const validIds = new Set(getRewardPoolItems(offerContext).map((item) => item.id));
+  const unique = [];
+  const seen = new Set();
+
+  for (const itemId of rawItemIds ?? []) {
+    if (
+      typeof itemId !== "string" ||
+      !validIds.has(itemId) ||
+      seen.has(itemId) ||
+      unique.length >= MARKET_OFFER_COUNT
+    ) {
+      continue;
+    }
+
+    unique.push(itemId);
+    seen.add(itemId);
+  }
+
+  return unique;
+}
+
 function sanitizeMarketOfferItemIds(rawItemIds, randomFn = Math.random, offerContext = {}) {
-  return fillUniqueItemIds(rawItemIds, MARKET_OFFER_COUNT, randomFn, [], offerContext);
+  return sanitizeCurrentOfferItemIds(rawItemIds, offerContext);
 }
 
 function createRegionCompletionReward(region, regionDefinition) {
@@ -634,7 +657,8 @@ function createRegionCompletionReward(region, regionDefinition) {
         ((rewardConfig.unitSlotXpBase ?? 0) + regionIndex * (rewardConfig.unitSlotXpPerRegion ?? 0)) *
           rewardMultiplier
       )
-    )
+    ),
+    healCampToFull: rewardConfig.healCampToFull !== false
   };
 }
 
@@ -821,6 +845,54 @@ function normalizeUnitSlotProgress(source, fallbackLevel, fallbackNextLevelXp) {
   return { level, xp, nextLevelXp };
 }
 
+function getEarnedAttributePointsForRank(level) {
+  return (
+    Math.max(0, level - unitSlotBalance.startingRank) * (unitSlotBalance.attributePointsPerRank ?? 1)
+  );
+}
+
+function getPassiveChoiceCountForRank(level) {
+  return Math.floor(
+    Math.max(0, level - unitSlotBalance.startingRank) /
+      Math.max(1, unitSlotBalance.passiveChoiceEveryRanks ?? 1)
+  );
+}
+
+function createUnlockedSlotCatchupState(profile, grantedUnitId, nextItemState, randomFn = Math.random) {
+  const existingUnlockedSlots = (profile.unitSlots ?? []).filter(
+    (slot) => slot.isUnlocked && getPlayerSlotDefinitionId(slot)
+  );
+  const catchupLevel =
+    existingUnlockedSlots.length > 0
+      ? existingUnlockedSlots.reduce(
+          (lowest, slot) =>
+            Math.min(lowest, Math.max(unitSlotBalance.startingRank, Number(slot.level) || unitSlotBalance.startingRank)),
+          Number.POSITIVE_INFINITY
+        )
+      : unitSlotBalance.startingRank;
+  const sanitizedCatchupLevel = Number.isFinite(catchupLevel)
+    ? catchupLevel
+    : unitSlotBalance.startingRank;
+  const grantedDefinition = getPlayerUnitDefinition(grantedUnitId);
+  let nextSlot = {
+    level: sanitizedCatchupLevel,
+    xp: unitSlotBalance.startingXp,
+    nextLevelXp: getMinimumUnitSlotNextLevelXp(sanitizedCatchupLevel),
+    unspentAttributePoints: getEarnedAttributePointsForRank(sanitizedCatchupLevel),
+    attributes: createDefaultSlotAttributes(),
+    unitPassiveLevels: {},
+    pendingPassiveChoices: [],
+    equipment: createEquippedLoadoutForUnit(grantedUnitId, "player", nextItemState)
+  };
+
+  const passiveChoiceCount = getPassiveChoiceCountForRank(sanitizedCatchupLevel);
+  if (grantedDefinition && passiveChoiceCount > 0) {
+    nextSlot = enqueueUnitPassiveChoices(nextSlot, grantedDefinition, passiveChoiceCount, randomFn);
+  }
+
+  return nextSlot;
+}
+
 function sanitizeUnitSlots(rawSlots, playerUnitBases, nextItemState = { value: 1 }) {
   const validIds = new Set(playerUnitBases.map((unit) => unit.id));
   const fallback = createDefaultUnitSlots(playerUnitBases, nextItemState);
@@ -852,17 +924,17 @@ function sanitizeUnitSlots(rawSlots, playerUnitBases, nextItemState = { value: 1
     const hasExplicitPointData =
       typeof source.unspentAttributePoints === "number" || typeof source.attributes === "object";
     const definition = getPlayerUnitDefinition(fallbackAssignedId);
+    const hasPersistedEquipment = Boolean(source.equipment && typeof source.equipment === "object");
+    const baseEquipment =
+      hasPersistedEquipment && definition
+        ? sanitizeEquipmentLoadout(source.equipment)
+        : fallbackAssignedId
+          ? defaultSlot.equipment
+          : createEmptyEquipmentLoadout();
     const equipment = definition
-      ? fillMissingStarterEquipment(
-          source.equipment && definition
-            ? sanitizeEquipmentLoadout(source.equipment)
-            : fallbackAssignedId
-              ? defaultSlot.equipment
-              : createEmptyEquipmentLoadout(),
-          fallbackAssignedId,
-          "player",
-          nextItemState
-        )
+      ? hasPersistedEquipment
+        ? baseEquipment
+        : fillMissingStarterEquipment(baseEquipment, fallbackAssignedId, "player", nextItemState)
       : createEmptyEquipmentLoadout();
 
     return {
@@ -1175,6 +1247,33 @@ function applyBaseMaxHpBonusDelta(campState, previousBonus, nextBonus) {
   const nextState = sanitizeCampState(previousState, nextBonus);
   const bonusDelta = Math.max(0, Number(nextBonus) - Number(previousBonus));
   return bonusDelta > 0 ? repairCampState(nextState, bonusDelta, nextBonus) : nextState;
+}
+
+function getPlayerCampHpGainFromLevels(levelsGained = 0) {
+  return (
+    Math.max(0, Number(levelsGained) || 0) *
+    Math.max(0, Number(playerRunBalance.campHpPerLevelGain) || 0)
+  );
+}
+
+function applyPlayerCampLevelGain(campState, playerRunState, levelsGained = 0) {
+  const hpGain = getPlayerCampHpGainFromLevels(levelsGained);
+  const baseMaxHpBonus = getRunBaseMaxHpBonus(playerRunState);
+  if (hpGain <= 0) {
+    return sanitizeCampState(campState, baseMaxHpBonus);
+  }
+
+  return repairCampState(campState, hpGain, baseMaxHpBonus);
+}
+
+function healPlayerCampToFull(campState, playerRunState) {
+  const baseMaxHpBonus = getRunBaseMaxHpBonus(playerRunState);
+  const nextCampState = sanitizeCampState(campState, baseMaxHpBonus);
+
+  return {
+    ...nextCampState,
+    currentHp: getCampMaxHp(nextCampState, baseMaxHpBonus)
+  };
 }
 
 function applyCampRepair(profile, faction, repairTarget = "single") {
@@ -1712,12 +1811,8 @@ export function createDefaultProfile(playerUnitBases, _playerSkills) {
     pendingRewardSummaries: [],
     nextItemInstanceId: nextItemState.value
   };
-  const seededProfile = {
-    ...profile,
-    marketOfferItemIds: createMarketOfferSet(steadyDecisionRandom, createItemOfferContext(profile))
-  };
 
-  return applyEnemyRegionalCommanderRespec(seededProfile, steadyDecisionRandom);
+  return applyEnemyRegionalCommanderRespec(profile, steadyDecisionRandom);
 }
 
 export function loadProfile(playerUnitBases, playerSkills) {
@@ -1895,17 +1990,6 @@ export function completePendingCampaignNode(profile, historyEntry = {}, randomFn
   };
   nextProfile = refreshEnemyEquippedSkill(syncEnemyRegionalBuildState(nextProfile, randomFn), randomFn);
 
-  if ((nextCampaignState?.currentRegionIndex ?? 0) !== (profile.campaignState?.currentRegionIndex ?? 0)) {
-    nextProfile = {
-      ...nextProfile,
-      marketOfferItemIds: sanitizeMarketOfferItemIds(
-        nextProfile.marketOfferItemIds,
-        randomFn,
-        createItemOfferContext(nextProfile)
-      )
-    };
-  }
-
   return nextProfile;
 }
 
@@ -1981,6 +2065,7 @@ export function awardPlayerVictoryProgress(
   });
   const playerResult = awardRunXp(profile.playerRun, playerRunBalance.xpPerVictory);
   let playerRun = playerResult.runState;
+  let totalPlayerLevelsGained = playerResult.levelsGained;
   if (playerResult.levelsGained > 0) {
     playerRun = enqueuePlayerChoices(playerRun, playerResult.levelsGained, randomFn);
   }
@@ -1988,6 +2073,7 @@ export function awardPlayerVictoryProgress(
   if (regionCompletionBonus?.playerRunXp > 0) {
     const regionXpResult = awardRunXp(playerRun, regionCompletionBonus.playerRunXp);
     playerRun = regionXpResult.runState;
+    totalPlayerLevelsGained += regionXpResult.levelsGained;
     if (regionXpResult.levelsGained > 0) {
       playerRun = enqueuePlayerChoices(playerRun, regionXpResult.levelsGained, randomFn);
     }
@@ -2021,6 +2107,11 @@ export function awardPlayerVictoryProgress(
     ),
     playerCampBaseMaxHpBonus
   );
+  const leveledPlayerCampState = applyPlayerCampLevelGain(
+    playerCampState,
+    playerRun,
+    totalPlayerLevelsGained
+  );
   const enemyCampState = sanitizeCampState(
     applyBaseMaxHpBonusDelta(
       {
@@ -2032,6 +2123,10 @@ export function awardPlayerVictoryProgress(
     ),
     enemyCampBaseMaxHpBonus
   );
+  const nextPlayerCampState =
+    regionCompletionBonus?.healCampToFull
+      ? healPlayerCampToFull(leveledPlayerCampState, playerRun)
+      : leveledPlayerCampState;
 
   let nextProfile = {
     ...profile,
@@ -2039,9 +2134,8 @@ export function awardPlayerVictoryProgress(
     enemyGold: (profile.enemyGold ?? 0) + enemyRewardSummary.total,
     playerRun,
     enemyRun,
-    playerCampState,
+    playerCampState: nextPlayerCampState,
     enemyCampState,
-    marketOfferItemIds: [],
     pendingItemChoices: [
       ...(profile.pendingItemChoices ?? []),
       createItemChoiceSet(randomFn, 3, createItemOfferContext(profile))
@@ -2056,10 +2150,6 @@ export function awardPlayerVictoryProgress(
       nextProfile = awardUnitSlotXp(nextProfile, targetSlotIds, regionCompletionBonus.unitSlotXp, randomFn);
     }
   }
-  nextProfile = {
-    ...nextProfile,
-    marketOfferItemIds: createMarketOfferSet(randomFn, createItemOfferContext(nextProfile))
-  };
   nextProfile = syncEnemyRegionalBuildState(nextProfile, randomFn);
   nextProfile = autoEquipEnemyReward(nextProfile, randomFn);
   nextProfile = manageEnemyCamp(
@@ -2156,6 +2246,13 @@ export function claimPendingItemChoice(profile, itemId) {
   };
 }
 
+export function restockMarketOffers(profile, randomFn = Math.random) {
+  return {
+    ...profile,
+    marketOfferItemIds: createMarketOfferSet(randomFn, createItemOfferContext(profile))
+  };
+}
+
 export function buyMarketItem(profile, itemId, randomFn = Math.random) {
   const itemDefinition = getItemDefinition(itemId);
   const marketPrice = getItemMarketPrice(itemDefinition);
@@ -2175,16 +2272,7 @@ export function buyMarketItem(profile, itemId, randomFn = Math.random) {
     ...profile,
     gold: profile.gold - marketPrice,
     inventoryItems: [...profile.inventoryItems, nextItem],
-    marketOfferItemIds: fillUniqueItemIds(
-      remainingOffers,
-      MARKET_OFFER_COUNT,
-      randomFn,
-      [itemId],
-      createItemOfferContext({
-        ...profile,
-        inventoryItems: [...profile.inventoryItems, nextItem]
-      })
-    ),
+    marketOfferItemIds: remainingOffers,
     nextItemInstanceId: profile.nextItemInstanceId + 1
   };
 }
@@ -2230,6 +2318,7 @@ export function buyTrainingAttributePoint(profile, slotId, attributeKey, goldCos
 
 export function applyCampaignEffectsWithResult(profile, effects = {}, randomFn = Math.random) {
   let nextProfile = profile;
+  let playerLevelsGained = 0;
   const numericGoldDelta = Math.trunc(Number(effects.goldDelta) || 0);
   const result = {
     goldDelta: numericGoldDelta,
@@ -2250,6 +2339,7 @@ export function applyCampaignEffectsWithResult(profile, effects = {}, randomFn =
   if (playerRunXp > 0) {
     const playerResult = awardRunXp(nextProfile.playerRun, playerRunXp);
     let playerRun = playerResult.runState;
+    playerLevelsGained += playerResult.levelsGained;
     if (playerResult.levelsGained > 0) {
       playerRun = enqueuePlayerChoices(playerRun, playerResult.levelsGained, randomFn);
     }
@@ -2310,6 +2400,17 @@ export function applyCampaignEffectsWithResult(profile, effects = {}, randomFn =
     };
   }
 
+  if (playerLevelsGained > 0) {
+    nextProfile = {
+      ...nextProfile,
+      playerCampState: applyPlayerCampLevelGain(
+        nextProfile.playerCampState,
+        nextProfile.playerRun,
+        playerLevelsGained
+      )
+    };
+  }
+
   return {
     profile: syncEnemyRegionalBuildState(nextProfile, randomFn),
     result
@@ -2353,9 +2454,14 @@ export function unlockUnitSlot(profile, slotId, randomFn = Math.random) {
   }
 
   const nextItemState = { value: profile.nextItemInstanceId };
-  const starterLoadout = createEquippedLoadoutForUnit(grantedUnit.id, "player", nextItemState);
+  const catchupSlotState = createUnlockedSlotCatchupState(
+    profile,
+    grantedUnit.id,
+    nextItemState,
+    randomFn
+  );
 
-  return {
+  const nextProfile = {
     ...profile,
     gold: profile.gold - unlockCost,
     nextItemInstanceId: nextItemState.value,
@@ -2366,18 +2472,13 @@ export function unlockUnitSlot(profile, slotId, randomFn = Math.random) {
             isUnlocked: true,
             unitBaseDefinitionId: grantedUnit.id,
             unitDefinitionId: grantedUnit.id,
-            level: unitSlotBalance.startingRank,
-            xp: unitSlotBalance.startingXp,
-            nextLevelXp: unitSlotBalance.startingNextRankXp,
-            unspentAttributePoints: 0,
-            attributes: createDefaultSlotAttributes(),
-            unitPassiveLevels: {},
-            pendingPassiveChoices: [],
-            equipment: starterLoadout
+            ...catchupSlotState
           }
         : slot
     )
   };
+
+  return syncEnemyRegionalBuildState(nextProfile, randomFn);
 }
 
 export function unlockSkillSlot(profile, slotId) {
@@ -2442,11 +2543,59 @@ export function equipInventoryItemToUnit(profile, slotId, instanceId, equipmentS
   };
 }
 
-export function unequipUnitItemToInventory(profile, slotId, equipmentSlotKey) {
-  if (equipmentSlotKey === "weapon") {
+export function moveEquippedUnitItem(profile, slotId, fromSlotKey, targetSlotKey = null) {
+  const slot = findUnitSlot(profile, slotId);
+  const itemInstance = slot?.equipment?.[fromSlotKey] ?? null;
+  const itemDefinition = getItemDefinitionFromInstance(itemInstance);
+  if (!slot || !itemInstance || !itemDefinition) {
     return profile;
   }
 
+  if (targetSlotKey === fromSlotKey) {
+    return profile;
+  }
+
+  const { loadout: unequippedLoadout } = unequipItemFromLoadout(slot.equipment, fromSlotKey);
+  if (!targetSlotKey) {
+    return {
+      ...profile,
+      inventoryItems: [...profile.inventoryItems, itemInstance],
+      unitSlots: profile.unitSlots.map((entry) =>
+        entry.slotId === slotId
+          ? {
+              ...entry,
+              equipment: unequippedLoadout
+            }
+          : entry
+      )
+    };
+  }
+
+  if (!canEquipItemOnLoadout(unequippedLoadout, itemDefinition, targetSlotKey)) {
+    return profile;
+  }
+
+  const { loadout, returnedItems } = equipItemOnLoadout(
+    unequippedLoadout,
+    itemInstance,
+    targetSlotKey
+  );
+
+  return {
+    ...profile,
+    inventoryItems: [...profile.inventoryItems, ...returnedItems],
+    unitSlots: profile.unitSlots.map((entry) =>
+      entry.slotId === slotId
+        ? {
+            ...entry,
+            equipment: loadout
+          }
+        : entry
+    )
+  };
+}
+
+export function unequipUnitItemToInventory(profile, slotId, equipmentSlotKey) {
   const slot = findUnitSlot(profile, slotId);
   if (!slot) {
     return profile;
@@ -2481,7 +2630,12 @@ export function debugLevelUpPlayer(profile, randomFn = Math.random) {
 
   return {
     ...profile,
-    playerRun
+    playerRun,
+    playerCampState: applyPlayerCampLevelGain(
+      profile.playerCampState,
+      playerRun,
+      playerResult.levelsGained
+    )
   };
 }
 

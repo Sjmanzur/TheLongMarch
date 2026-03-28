@@ -214,6 +214,34 @@ export const activeSkillTrees = [
         durationSeconds: 14
       }
     ]
+  },
+  {
+    id: "turncoat-order",
+    category: "active",
+    name: "Turncoat Order",
+    iconFile: "rally-the-troops.svg",
+    iconLabel: "TO",
+    aiTags: ["control", "tempo", "offense"],
+    levels: [
+      {
+        description: "Convert the most threatening enemy unit to your team.",
+        cooldownSeconds: 36,
+        type: "convert-enemy-units",
+        value: 1
+      },
+      {
+        description: "Convert the 2 most threatening enemy units to your team.",
+        cooldownSeconds: 34,
+        type: "convert-enemy-units",
+        value: 2
+      },
+      {
+        description: "Convert the 2 most threatening enemy units to your team with a shorter cooldown.",
+        cooldownSeconds: 30,
+        type: "convert-enemy-units",
+        value: 2
+      }
+    ]
   }
 ].map((tree) => ({
   ...tree,

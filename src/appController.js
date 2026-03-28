@@ -19,8 +19,10 @@ import {
   getProfileMissionStage,
   getPendingRegionCompletionReward,
   loadProfile,
+  moveEquippedUnitItem,
   repairPlayerCamp,
   resetProfile,
+  restockMarketOffers,
   selectCampaignNode,
   sellInventoryItem,
   saveProfile,
@@ -41,13 +43,15 @@ import {
   getItemAllowedSlots,
   getItemDefinitionFromInstance,
   getItemMarketPrice,
-  getItemSellPrice
+  getItemSellPrice,
+  unequipItemFromLoadout
 } from "./equipment.js";
 import {
   getNextSkillSlotUnlockCost,
   getNextUnitSlotUnlockCost
 } from "../data/campEconomy.js";
 import { campaignBalance, playerRunBalance, unitSlotBalance } from "../data/gameConfig.js";
+import { createMatchRulesForMissionStage } from "../data/matchRules.js";
 import { campUpgradeDefinitions, resolveCampUpgradeDefinition } from "../data/campUpgrades.js";
 import {
   getCampBonuses,
@@ -172,6 +176,7 @@ function getDerivedUnitDefinition(slot, factionBonuses = null) {
 function buildBattleLoadout(profile) {
   const currentRegion = getCampaignCurrentRegion(profile.campaignState);
   const activeCampaignNode = getCampaignPendingNode(profile.campaignState) ?? getCampaignCurrentNode(profile.campaignState);
+  const missionStage = getProfileMissionStage(profile);
   const activeUnitSlots = profile.unitSlots.filter(
     (slot) => slot.isUnlocked && getPlayerSlotDefinitionId(slot)
   );
@@ -218,8 +223,9 @@ function buildBattleLoadout(profile) {
       player: profile.playerCampState?.currentHp ?? getCampMaxHpForProfile(profile, "player"),
       enemy: getCampMaxHpForProfile(profile, "enemy")
     },
+    matchRules: createMatchRulesForMissionStage(missionStage),
     battleReportContext: {
-      missionStage: getProfileMissionStage(profile),
+      missionStage,
       regionIndex: currentRegion?.regionIndex ?? profile.campaignState?.currentRegionIndex ?? 0,
       regionName: currentRegion?.name ?? "Unknown Region",
       nodeId: activeCampaignNode?.nodeId ?? null,
@@ -421,6 +427,42 @@ function getAttributeLabel(attributeKey) {
   return SLOT_ATTRIBUTE_DEFINITIONS.find((entry) => entry.key === attributeKey)?.label ?? attributeKey;
 }
 
+function getAttributeDefinition(attributeKey) {
+  return SLOT_ATTRIBUTE_DEFINITIONS.find((entry) => entry.key === attributeKey) ?? null;
+}
+
+function createAttributeTooltipMarkup(attributeKey) {
+  const definition = getAttributeDefinition(attributeKey);
+  if (!definition) {
+    return "";
+  }
+  const effectLines = Array.isArray(definition.effectLines) ? definition.effectLines : [];
+
+  return `
+    <span class="attribute-help" tabindex="0" aria-label="${definition.description}">
+      ?
+      <span class="item-hover-tooltip" role="tooltip">
+        <strong>${definition.label}</strong>
+        <span class="item-hover-copy">${definition.description}</span>
+        ${
+          effectLines.length
+            ? `<span class="item-hover-modifiers">${effectLines.map((line) => `<span>${line}</span>`).join("")}</span>`
+            : ""
+        }
+      </span>
+    </span>
+  `;
+}
+
+function getEventChoiceGoldRequirement(choice) {
+  const possibleGoldCosts = [choice?.successEffects?.goldDelta, choice?.failureEffects?.goldDelta]
+    .map((value) => Math.trunc(Number(value) || 0))
+    .filter((value) => value < 0)
+    .map((value) => Math.abs(value));
+
+  return possibleGoldCosts.length ? Math.max(...possibleGoldCosts) : 0;
+}
+
 function getCampaignNodeActionLabel(node, pendingMode = null) {
   if (!node) {
     return "Choose Next Node";
@@ -529,7 +571,7 @@ function createVictoryGoldSummaryMarkup(summary) {
         <span>Rare Bounty: +${summary.bountyGold}</span>
         ${
           regionCompletionBonus
-            ? `<span>${regionCompletionBonus.label}: +${regionCompletionBonus.gold} Gold, +${regionCompletionBonus.playerRunXp} Run XP, +${regionCompletionBonus.unitSlotXp} Unit XP</span>`
+            ? `<span>${regionCompletionBonus.label}: +${regionCompletionBonus.gold} Gold, +${regionCompletionBonus.playerRunXp} Run XP, +${regionCompletionBonus.unitSlotXp} Unit XP${regionCompletionBonus.healCampToFull ? ", Full Camp Heal" : ""}</span>`
             : ""
         }
       </div>
@@ -689,7 +731,10 @@ function createUnitDetailMarkup(slot, factionBonuses = null) {
   const attributeRows = SLOT_ATTRIBUTE_DEFINITIONS.map(
     ({ key, label }) => `
       <div class="attribute-row">
-        <div class="attribute-copy compact"><strong>${label}</strong></div>
+        <div class="attribute-copy compact">
+          <strong>${label}</strong>
+          ${createAttributeTooltipMarkup(key)}
+        </div>
         <div class="attribute-actions">
           <span class="attribute-value">${attributes[key]}</span>
           ${
@@ -1073,6 +1118,10 @@ export function createAppController(root) {
   }
 
   function openMarketModal() {
+    if (!marketModalOpen) {
+      profile = restockMarketOffers(profile);
+      persistProfile();
+    }
     marketModalOpen = true;
     campManagementModalOpen = false;
     inventoryModalOpen = false;
@@ -1260,6 +1309,10 @@ export function createAppController(root) {
 
   function resolveCampaignEventChoice(eventDefinition, choice) {
     if (!eventDefinition || !choice) {
+      return;
+    }
+
+    if ((profile.gold ?? 0) < getEventChoiceGoldRequirement(choice)) {
       return;
     }
 
@@ -2291,9 +2344,27 @@ export function createAppController(root) {
       dialog.className = "camp-dialog";
       dialog.innerHTML = `
         <div class="camp-dialog-panel level-up-dialog event-dialog">
-          <span class="status-label">Event</span>
-          <h3>${eventDefinition?.name ?? "Unexpected Event"}</h3>
-          <p>${eventDefinition?.description ?? "A turn in the march demands a choice."}</p>
+          <div class="event-dialog-head">
+            <div>
+              <span class="status-label">Event</span>
+              <h3>${eventDefinition?.name ?? "Unexpected Event"}</h3>
+              <p>${eventDefinition?.description ?? "A turn in the march demands a choice."}</p>
+            </div>
+            <div class="market-gold-strip event-resource-strip">
+              <div class="market-gold-strip-entry">
+                <span>Gold</span>
+                <strong>${profile.gold}</strong>
+              </div>
+              <div class="market-gold-strip-entry">
+                <span>Level</span>
+                <strong>${profile.playerRun.level}</strong>
+              </div>
+              <div class="market-gold-strip-entry">
+                <span>XP</span>
+                <strong>${profile.playerRun.xp} / ${profile.playerRun.nextLevelXp}</strong>
+              </div>
+            </div>
+          </div>
           <div class="event-choice-list"></div>
         </div>
       `;
@@ -2324,6 +2395,8 @@ export function createAppController(root) {
         dialog.querySelector(".camp-dialog-panel")?.append(actionRoot);
       } else {
         for (const choice of eventDefinition.choices) {
+          const requiredGold = getEventChoiceGoldRequirement(choice);
+          const isAffordable = profile.gold >= requiredGold;
           const choiceCard = document.createElement("article");
           choiceCard.className = "event-choice-card";
           const successLines = describeCampaignEffects(choice.successEffects);
@@ -2357,7 +2430,14 @@ export function createAppController(root) {
                 </div>
               </div>
             </div>
-            <button class="menu-button" type="button">Choose</button>
+            ${
+              requiredGold > 0
+                ? `<div class="campaign-effect-list"><span>Needs ${requiredGold} Gold</span></div>`
+                : ""
+            }
+            <button class="menu-button ${isAffordable ? "" : "secondary"}" type="button" ${isAffordable ? "" : "disabled"}>
+              ${isAffordable ? "Choose" : `Need ${requiredGold} Gold`}
+            </button>
           `;
           choiceCard.querySelector(".menu-button")?.addEventListener("click", () => {
             resolveCampaignEventChoice(eventDefinition, choice);
@@ -2372,9 +2452,27 @@ export function createAppController(root) {
       dialog.className = "camp-dialog";
       dialog.innerHTML = `
         <div class="camp-dialog-panel level-up-dialog event-dialog">
-          <span class="status-label">Event</span>
-          <h3>${outcomeDefinition?.name ?? "Unexpected Turn"}</h3>
-          <p>${outcomeDefinition?.description ?? "Fortune turns without warning on the march."}</p>
+          <div class="event-dialog-head">
+            <div>
+              <span class="status-label">Event</span>
+              <h3>${outcomeDefinition?.name ?? "Unexpected Turn"}</h3>
+              <p>${outcomeDefinition?.description ?? "Fortune turns without warning on the march."}</p>
+            </div>
+            <div class="market-gold-strip event-resource-strip">
+              <div class="market-gold-strip-entry">
+                <span>Gold</span>
+                <strong>${profile.gold}</strong>
+              </div>
+              <div class="market-gold-strip-entry">
+                <span>Level</span>
+                <strong>${profile.playerRun.level}</strong>
+              </div>
+              <div class="market-gold-strip-entry">
+                <span>XP</span>
+                <strong>${profile.playerRun.xp} / ${profile.playerRun.nextLevelXp}</strong>
+              </div>
+            </div>
+          </div>
           <div class="campaign-effect-list campaign-effect-list--panel">
             ${
               describeCampaignEffects(outcomeDefinition?.effects).length
@@ -2509,7 +2607,7 @@ export function createAppController(root) {
                   <h4>Equipment Slots</h4>
                   <span>Drag to equip</span>
                 </div>
-                <p class="unit-sheet-section-copy">Drop an item onto its matching slot. Darkened slots cannot accept what you are dragging.</p>
+                <p class="unit-sheet-section-copy">Drop an item onto its matching slot, or drag equipped gear back into inventory to unequip it. Darkened slots cannot accept what you are dragging.</p>
                 <div class="equipment-slot-rows"></div>
               </section>
               <section class="equipment-modal-section unit-sheet-passive-section">
@@ -2544,23 +2642,47 @@ export function createAppController(root) {
         bindCampDetailInteractions(detailRoot, slot.slotId);
         const weaponDefinition = getItemDefinitionFromInstance(slot.equipment?.weapon);
         const slotCards = new Map();
-        let draggedItemInstanceId = null;
+        let draggedItemSource = null;
+
+        const getDraggedItemDefinition = () => draggedItemSource?.itemDefinition ?? null;
+        const canUnequipDraggedSource = () => draggedItemSource?.kind === "equipment";
+        const getDragPreviewLoadout = () =>
+          draggedItemSource?.kind === "equipment"
+            ? unequipItemFromLoadout(slot.equipment, draggedItemSource.fromSlotKey).loadout
+            : slot.equipment;
+        const canDropDraggedItemOnSlot = (slotKey) => {
+          const draggedDefinition = getDraggedItemDefinition();
+          if (!draggedDefinition || !getItemAllowedSlots(draggedDefinition).includes(slotKey)) {
+            return false;
+          }
+          if (draggedItemSource?.kind === "equipment" && draggedItemSource.fromSlotKey === slotKey) {
+            return false;
+          }
+
+          return canEquipItemOnLoadout(getDragPreviewLoadout(), draggedDefinition, slotKey);
+        };
 
         const clearDragState = () => {
-          draggedItemInstanceId = null;
+          draggedItemSource = null;
           for (const card of slotCards.values()) {
             card.classList.remove("is-valid-drop", "is-invalid-drop", "is-blocked-drop", "is-hovered-drop");
           }
-          inventoryGrid.classList.remove("is-dragging-item");
+          inventoryGrid.classList.remove("is-dragging-item", "is-valid-drop", "is-hovered-drop");
         };
 
-        const applyDragState = (itemDefinition) => {
+        const applyDragState = () => {
+          const itemDefinition = getDraggedItemDefinition();
+          if (!itemDefinition) {
+            clearDragState();
+            return;
+          }
+
           inventoryGrid.classList.add("is-dragging-item");
+          inventoryGrid.classList.toggle("is-valid-drop", canUnequipDraggedSource());
           const allowedSlots = new Set(getItemAllowedSlots(itemDefinition));
           for (const [slotKey, card] of slotCards.entries()) {
             const isMatchingSlot = allowedSlots.has(slotKey);
-            const canDrop =
-              isMatchingSlot && canEquipItemOnLoadout(slot.equipment, itemDefinition, slotKey);
+            const canDrop = isMatchingSlot && canDropDraggedItemOnSlot(slotKey);
             card.classList.toggle("is-valid-drop", canDrop);
             card.classList.toggle("is-blocked-drop", isMatchingSlot && !canDrop);
             card.classList.toggle("is-invalid-drop", !isMatchingSlot);
@@ -2580,15 +2702,16 @@ export function createAppController(root) {
           const rowCard = document.createElement("div");
           rowCard.className = `equipment-slot-row equipment-slot-row--${entry.key}`;
           rowCard.dataset.equipmentSlot = entry.key;
+          rowCard.draggable = Boolean(entry.itemInstance);
           const isOffhandBlocked =
             entry.key === "offhand" && weaponDefinition?.handedness === "two-handed";
           rowCard.innerHTML = `
             <div class="equipment-slot-header">
               <span class="status-label">${entry.label}</span>
               ${
-                entry.itemInstance && entry.key !== "weapon"
+                entry.itemInstance
                   ? `<button class="camp-slot-action-button compact" type="button" data-unequip-slot="${entry.key}">Unequip</button>`
-                  : `<span class="equipment-slot-note">${entry.key === "weapon" ? "Required" : isOffhandBlocked ? "Blocked" : ""}</span>`
+                  : `<span class="equipment-slot-note">${isOffhandBlocked ? "Blocked" : ""}</span>`
               }
             </div>
             <div class="equipment-slot-body">
@@ -2620,20 +2743,29 @@ export function createAppController(root) {
               persistProfile();
               renderCamp();
             });
-          rowCard.addEventListener("dragover", (event) => {
-            if (!draggedItemInstanceId) {
+          rowCard.addEventListener("dragstart", (event) => {
+            if (!entry.itemInstance || !entry.definition) {
+              event.preventDefault();
               return;
             }
 
-            const draggedItem = profile.inventoryItems.find(
-              (item) => item.instanceId === draggedItemInstanceId
-            );
-            const draggedDefinition = getItemDefinitionFromInstance(draggedItem);
-            if (
-              !draggedDefinition ||
-              !getItemAllowedSlots(draggedDefinition).includes(entry.key) ||
-              !canEquipItemOnLoadout(slot.equipment, draggedDefinition, entry.key)
-            ) {
+            draggedItemSource = {
+              kind: "equipment",
+              fromSlotKey: entry.key,
+              instanceId: entry.itemInstance.instanceId,
+              itemDefinition: entry.definition
+            };
+            event.dataTransfer?.setData("text/plain", `equipment:${entry.key}:${entry.itemInstance.instanceId}`);
+            event.dataTransfer.effectAllowed = "move";
+            rowCard.classList.add("is-dragging");
+            applyDragState();
+          });
+          rowCard.addEventListener("dragend", () => {
+            rowCard.classList.remove("is-dragging");
+            clearDragState();
+          });
+          rowCard.addEventListener("dragover", (event) => {
+            if (!getDraggedItemDefinition() || !canDropDraggedItemOnSlot(entry.key)) {
               return;
             }
 
@@ -2647,26 +2779,69 @@ export function createAppController(root) {
           rowCard.addEventListener("drop", (event) => {
             event.preventDefault();
             rowCard.classList.remove("is-hovered-drop");
-            const instanceId = event.dataTransfer?.getData("text/plain");
-            const draggedItem = profile.inventoryItems.find((item) => item.instanceId === instanceId);
-            const draggedDefinition = getItemDefinitionFromInstance(draggedItem);
+            const activeDragSource = draggedItemSource;
             clearDragState();
-            if (
-              !instanceId ||
-              !draggedDefinition ||
-              !getItemAllowedSlots(draggedDefinition).includes(entry.key) ||
-              !canEquipItemOnLoadout(slot.equipment, draggedDefinition, entry.key)
-            ) {
+            if (!activeDragSource) {
               return;
             }
 
-            profile = equipInventoryItemToUnit(profile, slot.slotId, instanceId, entry.key);
+            if (activeDragSource.kind === "inventory") {
+              if (!canEquipItemOnLoadout(slot.equipment, activeDragSource.itemDefinition, entry.key)) {
+                return;
+              }
+              profile = equipInventoryItemToUnit(
+                profile,
+                slot.slotId,
+                activeDragSource.instanceId,
+                entry.key
+              );
+            } else {
+              const simulatedLoadout = unequipItemFromLoadout(
+                slot.equipment,
+                activeDragSource.fromSlotKey
+              ).loadout;
+              if (!canEquipItemOnLoadout(simulatedLoadout, activeDragSource.itemDefinition, entry.key)) {
+                return;
+              }
+              profile = moveEquippedUnitItem(
+                profile,
+                slot.slotId,
+                activeDragSource.fromSlotKey,
+                entry.key
+              );
+            }
             persistProfile();
             renderCamp();
           });
           slotCards.set(entry.key, rowCard);
           slotRowsRoot.append(rowCard);
         }
+
+        inventoryGrid.addEventListener("dragover", (event) => {
+          if (!canUnequipDraggedSource()) {
+            return;
+          }
+
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "move";
+          inventoryGrid.classList.add("is-hovered-drop");
+        });
+        inventoryGrid.addEventListener("dragleave", () => {
+          inventoryGrid.classList.remove("is-hovered-drop");
+        });
+        inventoryGrid.addEventListener("drop", (event) => {
+          event.preventDefault();
+          inventoryGrid.classList.remove("is-hovered-drop");
+          const activeDragSource = draggedItemSource;
+          clearDragState();
+          if (!activeDragSource || activeDragSource.kind !== "equipment") {
+            return;
+          }
+
+          profile = moveEquippedUnitItem(profile, slot.slotId, activeDragSource.fromSlotKey, null);
+          persistProfile();
+          renderCamp();
+        });
 
         const inventoryItems = profile.inventoryItems.filter((itemInstance) => {
           const itemDefinition = getItemDefinitionFromInstance(itemInstance);
@@ -2695,11 +2870,15 @@ export function createAppController(root) {
             cardButton.setAttribute("aria-label", itemDefinition.name);
             cardButton.innerHTML = createItemIconMarkup(itemDefinition);
             cardButton.addEventListener("dragstart", (event) => {
-              draggedItemInstanceId = itemInstance.instanceId;
-              event.dataTransfer?.setData("text/plain", itemInstance.instanceId);
+              draggedItemSource = {
+                kind: "inventory",
+                instanceId: itemInstance.instanceId,
+                itemDefinition
+              };
+              event.dataTransfer?.setData("text/plain", `inventory:${itemInstance.instanceId}`);
               event.dataTransfer.effectAllowed = "move";
               cardButton.classList.add("is-dragging");
-              applyDragState(itemDefinition);
+              applyDragState();
             });
             cardButton.addEventListener("dragend", () => {
               cardButton.classList.remove("is-dragging");

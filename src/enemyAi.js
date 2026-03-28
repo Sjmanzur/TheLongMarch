@@ -247,6 +247,11 @@ function scoreActiveSkillLoadout(
     score += playerCampRatio <= enemyAiBalance.finishingHealthRatio ? 1.8 : 0.7;
   } else if (definition.type === "damage-boost") {
     score += playerCampRatio <= enemyAiBalance.finishingHealthRatio ? 2.4 : 0.9;
+  } else if (definition.type === "convert-enemy-units") {
+    score += (playerSummary.count ?? 0) * 1.8;
+    score += (playerSummary.rangedCount ?? 0) * 0.8;
+    score += (definition.value ?? 0) * 1.4;
+    score += playerCampRatio <= enemyAiBalance.finishingHealthRatio ? 1.8 : 0.6;
   }
 
   return score;
@@ -1138,6 +1143,15 @@ function scoreSkillAction(definition, battleContext, enemyDefinitions, matchStat
     score += battleContext.enemySummary.units.length * 2.8;
     score += battleContext.nearestPushDistance < enemyAiBalance.reactionDistance ? 3.5 : 0;
     score += battleContext.playerBaseHealthRatio <= enemyAiBalance.finishingHealthRatio ? 4.5 : 0;
+  } else if (definition.type === "convert-enemy-units") {
+    if (battleContext.playerSummary.units.length === 0) {
+      return -5;
+    }
+    score += battleContext.playerSummary.units.length * 2.6;
+    score += battleContext.playerSummary.rangedCount * 1.2;
+    score += (definition.value ?? 0) * 3.2;
+    score += battleContext.nearestThreatDistance < enemyAiBalance.threatDistance ? 2.4 : 0;
+    score += battleContext.playerBaseHealthRatio <= enemyAiBalance.finishingHealthRatio ? 1.8 : 0;
   }
 
   return score;

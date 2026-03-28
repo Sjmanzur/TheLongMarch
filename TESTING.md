@@ -90,77 +90,82 @@ Use this checklist after any gameplay or UI change. If behavior changes, update 
 4. Click one reachable node on the map, then click another, and confirm the second click immediately replaces the selection without needing a `Clear Route` step.
 5. Confirm the regional map uses a fixed 5-lane layout and each internal map step rolls between 3 and 5 nodes.
 6. Confirm every internal node shows 1 to 3 visible outgoing connections into the next step.
-7. Confirm some adjacent-step connections can shift by 2 lanes and that those wider jumps are visually distinguishable from straight or 1-lane links.
-8. Confirm the full route graph stays readable enough to plan several steps ahead instead of only the immediate next node.
-9. Confirm the connection lines remain visible across the full map width and do not disappear when the route grid is wider than the visible panel.
-9. Hover or focus a future non-selectable node and confirm its direct connections still highlight clearly even though that node cannot be chosen yet.
+7. Confirm the opening entry battle connects to every node in the next map step so the first fork is always fully open.
+8. Confirm some adjacent-step connections can shift by 2 lanes and that those wider jumps are visually distinguishable from straight or 1-lane links.
+9. Confirm the full route graph stays readable enough to plan several steps ahead instead of only the immediate next node.
+10. Confirm the connection lines remain visible across the full map width and do not disappear when the route grid is wider than the visible panel.
+11. Hover or focus a future non-selectable node and confirm its direct connections still highlight clearly even though that node cannot be chosen yet.
 
-5. Confirm camp shows exactly 5 unit slots and 4 skill slots.
-6. Confirm exactly 2 unit slots and 1 skill slot start unlocked by default, while the rest are visibly locked.
-7. Confirm the unlocked unit slots are shown as `Unit 1` and `Unit 2`.
-8. Confirm `Unit 1` starts from the melee base with a `Club`, and `Unit 2` starts from the ranged base with a `Throwing Stone`.
-9. Confirm unit slots are clickable and no longer draggable.
-10. Click `Unit 1` and confirm the unit-sheet modal opens with rank, XP, passive info, equipment slots, and available items.
-11. Close the unit sheet, click `Unit 2`, and confirm the modal updates to the second unit.
-12. Confirm the main camp screen itself does not keep a persistent selected-unit panel anymore.
-13. Confirm available active skills are shown in a draggable source strip of square icon cards.
-14. Drag a skill card into the unlocked skill slot and confirm the slot updates immediately.
-15. Confirm locked skill slots do not accept drops.
-16. Select a `Battle` node and try to start battle with the unlocked skill slot empty; confirm an in-app confirmation dialog appears, but still allows continuing.
-17. Start battle and confirm battle shows all 5 unit slots, with only the unlocked fixed unit slots available for use.
-18. If the unlocked skill slot is equipped, confirm battle shows all 4 skill slots but only the equipped unlocked one is usable.
-19. On the first battle of a fresh run, confirm the enemy also starts with only the shared-base starter weapons (`Club` / `Throwing Stone`) and no pre-equipped reward or market gear, then win that battle and return to camp.
-20. Confirm each unlocked active unit slot gained 3 XP.
-21. Confirm the first victory ranks the active unit slots from Rank 1 to Rank 2 immediately.
-22. Win additional battles and confirm next rank thresholds increase to 6, then 9, then 12 XP.
-23. Confirm the camp summary shows the player run level and `XP To Level` instead of wins/losses.
-24. Confirm the player starts a fresh run with only 1 owned active skill, randomized between `Royal Tithe` and `War Drum`.
-25. Win a battle from a fresh run and confirm player level increases from 1 to 2, then camp opens a choice dialog with 3 random upgrade options.
-26. Confirm the 3 choice cards can include both active skills and passive skills, and that only 1 can be chosen.
-27. Confirm the player level-up dialog also includes a small fallback button to take `30 Gold` instead of a skill choice.
-28. Choose a new active skill and confirm it appears in the available-skills strip but is not auto-equipped into the unlocked skill slot.
-29. Choose a passive skill and confirm it appears in the `Passive Skills Unlocked This Run` section.
-30. Win additional battles and confirm upgraded versions of already-owned active/passive skills can appear later in the random choice pool.
-31. After a level-up, confirm the relevant unit slot card shows a badge indicating an unspent attribute point.
-32. Click a ranked-up unit slot and confirm the unit sheet opens with attributes and derived combat stats already visible together.
-33. Confirm the unit-sheet header keeps the unit name, role, and `Rank / XP` summary visible without repeating that same information in a second large header block.
-34. Confirm the attributes area shows Strength, Agility, Dexterity, Vitality, current unspent points, and `+` buttons while points are available.
-35. Confirm the derived-stats area sits underneath the attributes section and shows max HP, speed, melee or ranged attack damage, attack speed, cost, cooldown, and range only for ranged units without needing a tab or arrow toggle.
-36. Equip gear that grants armor, pierce, dodge, stun, extra targets, statuses, or auras and confirm the unit sheet now reflects those derived combat stats or summary lines without overflowing the modal.
-37. Click a `+` button and confirm the chosen attribute increases by 1 while unspent points decrease by 1.
-38. Confirm the attribute rows do not resize when `+` buttons appear or disappear.
-39. Confirm the wider combined details layout fits cleanly without forcing the unit sheet to become excessively tall, and that the head gear slot is visually centered over the equipment silhouette.
-40. Win additional battles and confirm the enemy's equipped active skill and passive bonuses can change as the enemy run levels, with gear changes only starting after that opening battle has been resolved.
-41. Refresh the page and confirm the enemy keeps the same hidden commander profile for the current region instead of rerolling every visit inside that region.
-42. Start an early-region battle and confirm the enemy build labels and summaries are now rooted in the same shared `Melee Base` / `Ranged Base` foundations as the player rather than `Raider` / `Slinger` classes.
-43. After ranking up player unit slots, start a new battle and confirm enemy melee units still scale only through Strength, Agility, or Vitality while enemy ranged units still scale only through Agility, Dexterity, or Vitality, but their point spread now reflects a readable commander style instead of flat randomness.
-44. Win more than one battle inside the same region and confirm the enemy's gear, mirrored rank catch-up, and commander-owned unit passives persist and keep building forward instead of regenerating as a completely fresh enemy every battle.
-45. Start another battle in that same region and confirm the enemy spawn/cooldown identity now lines up with those persisted regional builds rather than a single shared abstract archetype id.
-46. Refresh the page and confirm player run level, enemy run level, unlocked passives, owned active skills, selected skill loadout, slot rank data, spent attribute points, inventory items, equipped unit gear, and the enemy commander profile remain persisted.
-47. While staying inside the same region, refresh the page and confirm the enemy also keeps that region commander's hidden gold, camp-upgrade state, current build slots, and active doctrine plan instead of silently rerolling them.
-48. From the defeat screen, click `New Run` and confirm the game returns to camp with player/enemy run progression, slot rank progression, attribute points, and equipped skills reset to defaults.
-49. Use `Reset Progress` from the configuration screen and confirm all persisted values return to their defaults.
-50. Rank a unit slot up to Rank 3 and confirm clicking that slot opens a modal with 3 random unit passive choices.
-51. Confirm the unit passive modal requires choosing 1 option and that the chosen passive appears in the unit detail panel afterward.
-52. Confirm the unit passive modal also includes a small fallback button to take `+1 Attribute Point` instead of a passive, and that using it consumes the pending passive-choice set.
-53. Rank the same unit slot up again to the next passive threshold and confirm upgraded versions of already-chosen unit passives can appear in the unit passive choice pool.
-54. Confirm ranged unit slots can roll `Twin Volley` but not `Crushing Combo`.
-55. Confirm melee unit slots can roll `Crushing Combo` but not `Twin Volley`.
-56. Win a battle and return to camp, then confirm a battle-reward modal appears with 3 random item choices.
-57. Confirm the battle-reward modal also shows the gold gained from that victory as a breakdown.
-58. Refresh the page while that battle-reward modal is still pending and confirm both the reward choices and the gold breakdown remain visible.
-59. Choose 1 reward item and confirm it is added to the run inventory without automatically opening the unit sheet.
-60. Open the `Inventory` modal and confirm it lists all unequipped items as small icon squares with hover tooltips.
-61. Open the unit sheet from an unlocked unit card and confirm current gear is shown in a compact silhouette layout with `Head` centered above, `Torso / Arms`, `Weapon / Off Hand`, and `Amulet / Legs`, while inventory items are shown as small draggable icon squares.
-62. Hover an available item in the unit sheet and confirm the tooltip shows the item name, description, and modifiers.
-63. Start dragging an item and confirm the matching slot highlights while the incorrect slots darken.
-64. Drop an item onto its matching slot and confirm it equips successfully.
-65. Replace a weapon and confirm the previous weapon returns to the inventory instead of disappearing.
-66. Confirm off-hand items cannot be equipped while a two-handed weapon is active.
-67. Confirm non-weapon equipment can be unequipped back into the inventory from the unit sheet.
-68. Fill the equipment inventory with enough items to exceed the modal height and confirm the unit sheet and available-item section can scroll without clipping content.
-69. Press `H` in camp and confirm a debug modal opens with manual battle/service/event launch buttons plus `Level Up Player` and `Level Up Units`.
-70. Use the camp debug modal to open `Market`, `Camp Works`, and `Training`, then confirm each opens without consuming the currently selected route.
+12. Confirm camp shows exactly 5 unit slots and 4 skill slots.
+13. Confirm exactly 2 unit slots and 1 skill slot start unlocked by default, while the rest are visibly locked.
+14. Confirm the unlocked unit slots are shown as `Unit 1` and `Unit 2`.
+15. Confirm `Unit 1` starts from the melee base with a `Club`, and `Unit 2` starts from the ranged base with a `Throwing Stone`.
+16. Confirm unit slots are clickable and no longer draggable.
+17. Click `Unit 1` and confirm the unit-sheet modal opens with rank, XP, passive info, equipment slots, and available items.
+18. Close the unit sheet, click `Unit 2`, and confirm the modal updates to the second unit.
+19. Confirm the main camp screen itself does not keep a persistent selected-unit panel anymore.
+20. Confirm available active skills are shown in a draggable source strip of square icon cards.
+21. Drag a skill card into the unlocked skill slot and confirm the slot updates immediately.
+22. Confirm locked skill slots do not accept drops.
+23. Select a `Battle` node and try to start battle with the unlocked skill slot empty; confirm an in-app confirmation dialog appears, but still allows continuing.
+24. Start battle and confirm battle shows all 5 unit slots, with only the unlocked fixed unit slots available for use.
+25. If the unlocked skill slot is equipped, confirm battle shows all 4 skill slots but only the equipped unlocked one is usable.
+26. On the first battle of a fresh run, confirm the enemy also starts with only the shared-base starter weapons (`Club` / `Throwing Stone`) and no pre-equipped reward or market gear, then win that battle and return to camp.
+27. Confirm each unlocked active unit slot gained 3 XP.
+28. Confirm the first victory ranks the active unit slots from Rank 1 to Rank 2 immediately.
+29. Win additional battles and confirm next rank thresholds increase to 6, then 9, then 12 XP.
+30. Confirm the camp summary shows the player run level and `XP To Level` instead of wins/losses.
+31. Confirm the player starts a fresh run with only 1 owned active skill, randomized between `Royal Tithe` and `War Drum`.
+32. Win a battle from a fresh run and confirm player level increases from 1 to 2, then camp opens a choice dialog with 3 random upgrade options.
+33. Confirm the 3 choice cards can include both active skills and passive skills, and that only 1 can be chosen.
+34. Confirm the player level-up dialog also includes a small fallback button to take `30 Gold` instead of a skill choice.
+35. Choose a new active skill and confirm it appears in the available-skills strip but is not auto-equipped into the unlocked skill slot.
+36. Choose a passive skill and confirm it appears in the `Passive Skills Unlocked This Run` section.
+37. Win additional battles and confirm upgraded versions of already-owned active/passive skills can appear later in the random choice pool.
+38. After a level-up, confirm the relevant unit slot card shows a badge indicating an unspent attribute point.
+39. Click a ranked-up unit slot and confirm the unit sheet opens with attributes and derived combat stats already visible together.
+40. Confirm the unit-sheet header keeps the unit name, role, and `Rank / XP` summary visible without repeating that same information in a second large header block.
+41. Confirm the attributes area shows Strength, Agility, Dexterity, Vitality, current unspent points, and `+` buttons while points are available.
+42. Hover or focus each attribute `?` helper and confirm the tooltip explains which combat stats that attribute changes.
+43. Confirm those attribute helper tooltips now include the exact numeric per-point impact instead of only generic wording.
+44. Confirm the derived-stats area sits underneath the attributes section and shows max HP, speed, melee or ranged attack damage, attack speed, cost, cooldown, and range only for ranged units without needing a tab or arrow toggle.
+45. Equip gear that grants armor, pierce, dodge, stun, extra targets, statuses, or auras and confirm the unit sheet now reflects those derived combat stats or summary lines without overflowing the modal.
+45. Click a `+` button and confirm the chosen attribute increases by 1 while unspent points decrease by 1.
+46. Confirm the attribute rows do not resize when `+` buttons appear or disappear.
+47. Confirm the wider combined details layout fits cleanly without forcing the unit sheet to become excessively tall, and that the head gear slot is visually centered over the equipment silhouette.
+48. Win additional battles and confirm the enemy's equipped active skill and passive bonuses can change as the enemy run levels, with gear changes only starting after that opening battle has been resolved.
+49. Refresh the page and confirm the enemy keeps the same hidden commander profile for the current region instead of rerolling every visit inside that region.
+50. Start an early-region battle and confirm the enemy build labels and summaries are now rooted in the same shared `Melee Base` / `Ranged Base` foundations as the player rather than `Raider` / `Slinger` classes.
+51. After ranking up player unit slots, start a new battle and confirm enemy melee units still scale only through Strength, Agility, or Vitality while enemy ranged units still scale only through Agility, Dexterity, or Vitality, but their point spread now reflects a readable commander style instead of flat randomness.
+52. Win more than one battle inside the same region and confirm the enemy's gear, mirrored rank catch-up, and commander-owned unit passives persist and keep building forward instead of regenerating as a completely fresh enemy every battle.
+53. Start another battle in that same region and confirm the enemy spawn/cooldown identity now lines up with those persisted regional builds rather than a single shared abstract archetype id.
+54. Refresh the page and confirm player run level, enemy run level, unlocked passives, owned active skills, selected skill loadout, slot rank data, spent attribute points, inventory items, equipped unit gear, and the enemy commander profile remain persisted.
+55. While staying inside the same region, refresh the page and confirm the enemy also keeps that region commander's hidden gold, camp-upgrade state, current build slots, and active doctrine plan instead of silently rerolling them.
+56. From the defeat screen, click `New Run` and confirm the game returns to camp with player/enemy run progression, slot rank progression, attribute points, and equipped skills reset to defaults.
+57. Use `Reset Progress` from the configuration screen and confirm all persisted values return to their defaults.
+58. Rank a unit slot up to Rank 3 and confirm clicking that slot opens a modal with 3 random unit passive choices.
+59. Confirm the unit passive modal requires choosing 1 option and that the chosen passive appears in the unit detail panel afterward.
+60. Confirm the unit passive modal also includes a small fallback button to take `+1 Attribute Point` instead of a passive, and that using it consumes the pending passive-choice set.
+61. Rank the same unit slot up again to the next passive threshold and confirm upgraded versions of already-chosen unit passives can appear in the unit passive choice pool.
+62. Confirm ranged unit slots can roll `Twin Volley` but not `Crushing Combo`.
+63. Confirm melee unit slots can roll `Crushing Combo` but not `Twin Volley`.
+65. Win a battle and return to camp, then confirm a battle-reward modal appears with 3 random item choices.
+66. Confirm the battle-reward modal also shows the gold gained from that victory as a breakdown.
+67. Refresh the page while that battle-reward modal is still pending and confirm both the reward choices and the gold breakdown remain visible.
+68. Choose 1 reward item and confirm it is added to the run inventory without automatically opening the unit sheet.
+69. Open the `Inventory` modal and confirm it lists all unequipped items as small icon squares with hover tooltips.
+70. Open the unit sheet from an unlocked unit card and confirm current gear is shown in a compact silhouette layout with `Head` centered above, `Torso / Arms`, `Weapon / Off Hand`, and `Amulet / Legs`, while inventory items are shown as small draggable icon squares.
+71. Hover an available item in the unit sheet and confirm the tooltip shows the item name, description, and modifiers.
+72. Start dragging an inventory item and confirm the matching slot highlights while the incorrect slots darken.
+73. Drop an inventory item onto its matching slot and confirm it equips successfully.
+74. Drag an already equipped item from its slot back into the inventory grid and confirm it unequips without needing a separate button.
+75. Drag a main-hand weapon such as `Club` back into inventory, refresh the page, and confirm the weapon slot stays intentionally empty instead of starter gear silently reappearing.
+76. Equip an offhand-capable weapon such as `Dagger`, drag it between `Weapon` and `Off Hand`, and confirm the move works when the current loadout allows it.
+77. Replace a weapon and confirm the previous weapon returns to the inventory instead of disappearing.
+78. Confirm off-hand items cannot be equipped while a two-handed weapon is active.
+79. Fill the equipment inventory with enough items to exceed the modal height and confirm the unit sheet and available-item section can scroll without clipping content.
+80. Press `H` in camp and confirm a debug modal opens with manual battle/service/event launch buttons plus `Level Up Player` and `Level Up Units`.
+81. Use the camp debug modal to open `Market`, `Camp Works`, and `Training`, then confirm each opens without consuming the currently selected route.
 
 ## Camp Layout Checks
 
@@ -183,16 +188,18 @@ Use this checklist after any gameplay or UI change. If behavior changes, update 
 5. Return to the main menu and back to camp, or refresh the page, and confirm gold remains persisted.
 6. Select a reachable `Market` node, open the `Market` modal from the route-action button, and confirm it shows exactly 5 non-repeating weighted item offers plus a sell section for inventory items.
 7. Hover a market offer and confirm its tooltip shows the item details while the card itself stays compact and shows only the icon plus price.
-8. Buy an offered item and confirm gold decreases, the item is added to inventory, and the sold-out offer is replaced without duplicating another current market offer.
+8. Buy an offered item and confirm gold decreases, the item is added to inventory, and the sold-out offer is removed instead of being immediately replaced.
 9. Sell an unequipped inventory item and confirm gold increases by a fraction of the item's listed market price, with a minimum return of 1 gold.
 10. Verify the sell button actually removes the item from inventory and keeps the market modal interactive afterward.
-11. After already owning an item, reopen rewards or market offers a few times and confirm that item can still appear but feels less common than unseen items.
-12. Progress into later regions and confirm region-locked items only start appearing once their region threshold is reached.
-13. Accumulate enough gold to unlock the next active-skill slot and confirm the button appears on the next locked slot only.
-14. Unlock the next active-skill slot and confirm camp and battle now treat that slot as unlocked but empty until a skill is equipped.
-15. Accumulate enough gold to unlock the next unit slot and confirm the button appears on the next locked unit slot only.
-16. Unlock the next unit slot and confirm it immediately receives a random standard melee or ranged player base with starter equipment and baseline progression data.
-17. Start a battle after unlocking that unit slot and confirm the new unit is available as a normal playable spawn slot in battle.
+11. Leave the market, revisit another `Market` node, and confirm the stock rerolls fresh on that new visit instead of preserving the old offers forever.
+12. After already owning an item, reopen rewards or market offers a few times and confirm that item can still appear but feels less common than unseen items.
+13. Progress into later regions and confirm region-locked items only start appearing once their region threshold is reached.
+14. Accumulate enough gold to unlock the next active-skill slot and confirm the button appears on the next locked slot only.
+15. Unlock the next active-skill slot and confirm camp and battle now treat that slot as unlocked but empty until a skill is equipped.
+16. Accumulate enough gold to unlock the next unit slot and confirm the button appears on the next locked unit slot only.
+17. Unlock the next unit slot and confirm it immediately receives a random standard melee or ranged player base with starter equipment plus catch-up rank progression that matches the lowest already-unlocked player slot.
+18. Confirm that newly unlocked unit slot also receives the expected unspent attribute-point budget and any pending passive milestones implied by that catch-up rank.
+19. Start a battle after unlocking that unit slot and confirm the new unit is available as a normal playable spawn slot in battle.
 
 ## Camp Repairs And Upgrades
 
@@ -200,7 +207,7 @@ Use this checklist after any gameplay or UI change. If behavior changes, update 
 2. Win a battle where the player camp takes damage but survives, return to camp, and confirm the reduced camp HP persists instead of restoring to full automatically.
 3. In the `Camp` modal, use the `Repair 1 HP` button and confirm gold decreases by the shown amount and camp HP rises by 1 without exceeding max HP.
 4. In the `Camp` modal, use `Repair 5 HP` and confirm gold decreases by the shown discounted amount and camp HP rises by up to 5 without exceeding max HP.
-5. In the `Camp` modal, use `Full Repair` and confirm camp HP reaches max and gold decreases by the shown full-repair cost.
+5. In the `Camp` modal, use `Full Repair` and confirm camp HP reaches max and gold decreases by the shown full-repair cost, which should no longer collapse to an almost-free 1-gold repair in normal damaged-camp states.
 6. Buy the max-HP camp upgrade and confirm the player's camp max HP increases immediately in the camp modal.
 7. Buy the camp-projectile upgrade, start a battle, and confirm the player camp fires projectiles at nearby enemies.
 8. Buy the unit-cooldown upgrade, start a battle, and confirm the affected unit spawn buttons recover faster.
@@ -221,60 +228,68 @@ Use this checklist after any gameplay or UI change. If behavior changes, update 
 8. Advance through a full region and confirm it generated at most 1 `Engineers Guild` node.
 9. If a region generated no `Engineers Guild`, enter the next region and confirm an engineer appears relatively early in that next map.
 10. Select a reachable `Event` node and confirm the modal shows authored choices with success odds plus success and failure summaries.
-11. Resolve an `Event` node without a battle trigger and confirm the node-complete notification appears before queued reward/level-up modals while naming the concrete gains or losses that were applied.
-12. Trigger an event failure that leads to battle and confirm that battle starts immediately instead of returning to camp first.
-13. Select a quick-outcome `Event` node, launch it, and confirm the rolled effect is applied immediately and the node completes.
-14. Clear enough nodes to reach a region exit, win that exit battle, and confirm the next region becomes active, the next region's entry battle is already selected, and the enemy commander readout changes to that region's assigned profile.
-15. On that same region-exit victory, confirm the reward summary includes the extra region-completion bonus on top of the normal battle reward flow.
-16. After that region change, start the next battle and confirm the enemy still spawns legally, but the new commander has fully respecced hidden run upgrades, equipped skill, camp upgrades, hidden gold, and slot builds instead of carrying the previous region's exact state unchanged.
-17. After that first battle in the new region, confirm replay and AI-log files were written automatically and that their metadata includes the current enemy regional state so the commander transition can be audited later.
+11. Confirm authored and immediate `Event` modals show current Gold, Level, and XP-to-next-level in the top-right summary strip.
+12. Reduce gold below the cost of a gold-spending event option and confirm that choice becomes inactive instead of remaining clickable.
+13. Resolve an `Event` node without a battle trigger and confirm the node-complete notification appears before queued reward/level-up modals while naming the concrete gains or losses that were applied.
+14. Trigger an event failure that leads to battle and confirm that battle starts immediately instead of returning to camp first.
+15. Select a quick-outcome `Event` node, launch it, and confirm the rolled effect is applied immediately and the node completes.
+16. Clear enough nodes to reach a region exit, win that exit battle, and confirm the next region becomes active, the next region's entry battle is already selected, and the enemy commander readout changes to that region's assigned profile.
+17. On that same region-exit victory, confirm the reward summary includes the extra region-completion bonus on top of the normal battle reward flow and that the player camp is fully repaired.
+18. After that region change, start the next battle and confirm the enemy still spawns legally, but the new commander has fully respecced hidden run upgrades, equipped skill, camp upgrades, hidden gold, and slot builds instead of carrying the previous region's exact state unchanged.
+19. After that first battle in the new region, confirm replay and AI-log files were written automatically and that their metadata includes the current enemy regional state so the commander transition can be audited later.
 
 ## Combat Checks
 
 1. Spawn `Unit 1` from the starting melee base and confirm it walks toward the enemy.
 2. Spawn `Unit 2` from the starting ranged base and confirm it follows behind and attacks from longer range.
-3. Confirm units stop when enemies are in range.
-4. Confirm damaged units eventually die and disappear.
+3. Reach a later mission stage and confirm passive resource ticks increase compared with the early opening battles.
+4. Confirm units stop when enemies are in range.
+5. Confirm damaged units eventually die and disappear.
 5. Confirm surviving units resume marching after their target dies.
 6. Confirm every unit shows a readable but non-intrusive health bar while on the battlefield.
 7. Confirm ranged units display visible projectiles when attacking.
 8. Confirm melee units do not display projectiles.
 9. Confirm killing an enemy unit increases the player's resource by that unit's reward amount.
-10. Confirm units briefly shake when damaged.
-11. Confirm units fade out briefly when killed.
-12. Confirm War Drum usage produces a brief battlefield flash.
-13. Use the stun skill and confirm the battlefield flashes blue while enemy units stop and blink for 5 seconds.
-14. Use the heal skill and confirm friendly units recover up to 10 HP and briefly show a fading red overlay.
-15. Confirm using the heal skill does not throw a console error or freeze the match while the overlay plays.
-16. Use the cooldown reset skill and confirm current player unit and skill cooldowns are cleared.
-17. Use the cooldown-shortening skill and confirm current cooldowns shrink, new cooldowns are shortened while the effect lasts, and the battlefield desaturates during the effect.
-18. Use the strength-buff skill and confirm friendly units gradually grow in size for 10 seconds and deal increased damage during the effect.
-19. After spending Strength on `Unit 1`, confirm its melee damage increases in battle.
-20. After spending Agility on a unit slot, confirm its movement and attack cadence feel faster in battle.
-21. After spending Dexterity on `Unit 2`, confirm its ranged damage and range increase in battle.
-22. After spending Vitality on a unit slot, confirm its max HP increases in battle.
-23. After unlocking `Battle Dash`, confirm that unit makes a visible forward burst roughly every 3 seconds while advancing.
-24. After unlocking `Stunning Blows`, confirm that unit occasionally stuns its target on hit.
-25. After unlocking `Nimble Footwork`, confirm some incoming hits are ignored through dodge without crashing combat.
-26. After unlocking `Iron Guard`, confirm the first incoming hit on a fresh spawned unit is ignored.
-27. After unlocking `Battle Recovery`, confirm that damaged unit gradually regenerates life over time.
-28. After unlocking `Dulling Aura`, confirm nearby enemy units attack more slowly while within the aura radius.
-29. After unlocking `Twin Volley` on a ranged unit, confirm every configured trigger cycle fires extra projectile visuals and deals extra damage.
-30. After unlocking `Crushing Combo` on a melee unit, confirm its guaranteed combo hit stuns reliably on the configured cadence.
-31. After unlocking `Muster Call` on the player run, confirm every 4th successful player spawn creates a second copy of the same unit without an extra click.
-32. Equip `Leather Cap` or `Chainmail` and confirm incoming damage is reduced by armor.
-33. Equip `Longsword` or `Bow` and confirm attacks ignore some enemy armor through piercing damage.
-34. Equip `Buckler` and confirm the unit gains a small chance to stun on hit.
-35. Swap a unit between melee and ranged weapons and confirm its battlefield role and range update accordingly.
-36. Equip `Saber` and confirm melee hits can apply bleed that keeps ticking damage once per second while the status lasts.
-37. Equip `War Hammer`, bunch enemy units together, and confirm one swing can damage multiple nearby targets instead of only the front unit.
-38. Equip `War Horn` on two nearby allies and confirm close units attack faster, with multiple nearby horns stacking.
-39. Equip `Spiked Leather Bracers` and confirm adjacent enemies take periodic contact damage while staying very close.
-40. Equip `Hunter's Guild Signet` on a ranged build and confirm its range and attack cadence improve, while the same item should not change a melee build.
-41. Equip `Bear Teeth Necklace` on a melee build and confirm its damage and attack cadence improve, while the same item should not change a ranged build.
-42. Confirm battle and debug readouts show multi-target/status/aura summaries for builds that now have those effects.
-36. Watch for a rare bounty enemy and confirm it has a yellow-gold tint layered over its normal unit color before it drops extra gold on death.
-37. March multiple units into the same lane position and confirm stacked marching units darken and lose some opacity so hidden columns remain readable.
+10. Compare a lightly geared low-rank target against a better-equipped or higher-rank target and confirm the richer target grants more resource on kill.
+11. Confirm units briefly shake when damaged.
+12. Confirm units fade out briefly when killed.
+13. Use `Turncoat Order` at level 1 and confirm the most threatening enemy unit switches to the player's faction.
+14. Upgrade `Turncoat Order` to level 2 and confirm it can convert 2 enemy units with one cast.
+15. Confirm War Drum usage produces a brief battlefield flash.
+16. Use the stun skill and confirm the battlefield flashes blue while enemy units stop and blink for 5 seconds.
+17. Use the heal skill and confirm friendly units recover up to 10 HP and briefly show a fading red overlay.
+18. Confirm using the heal skill does not throw a console error or freeze the match while the overlay plays.
+19. Use the cooldown reset skill and confirm current player unit and skill cooldowns are cleared.
+20. Use the cooldown-shortening skill and confirm current cooldowns shrink, new cooldowns are shortened while the effect lasts, and the battlefield desaturates during the effect.
+21. Use the strength-buff skill and confirm friendly units gradually grow in size for 10 seconds and deal increased damage during the effect.
+22. After spending Strength on `Unit 1`, confirm its melee damage increases in battle.
+23. After spending Agility on a unit slot, confirm its movement and attack cadence feel faster in battle.
+24. After spending Dexterity on `Unit 2`, confirm its ranged damage and range increase in battle.
+25. After spending Vitality on a unit slot, confirm its max HP increases in battle.
+26. Level the player run up and confirm the camp heals by 25 HP for each player level gained, without exceeding max HP.
+26. After unlocking `Battle Dash`, confirm that unit makes a visible forward burst roughly every 3 seconds while advancing.
+27. After unlocking `Stunning Blows`, confirm that unit occasionally stuns its target on hit.
+28. After unlocking `Nimble Footwork`, confirm some incoming hits are ignored through dodge without crashing combat.
+29. After unlocking `Iron Guard`, confirm the first incoming hit on a fresh spawned unit is ignored.
+30. After unlocking `Battle Recovery`, confirm that damaged unit gradually regenerates life over time.
+31. After unlocking `Dulling Aura`, confirm nearby enemy units attack more slowly while within the aura radius.
+32. After unlocking `Twin Volley` on a ranged unit, confirm every configured trigger cycle fires extra projectile visuals and deals extra damage.
+33. After unlocking `Crushing Combo` on a melee unit, confirm its guaranteed combo hit stuns reliably on the configured cadence.
+34. After unlocking `Muster Call` on the player run, confirm every 4th successful player spawn creates a second copy of the same unit without an extra click.
+35. Equip `Leather Cap` or `Chainmail` and confirm incoming damage is reduced by armor.
+36. Equip `Longsword` or `Bow` and confirm attacks ignore some enemy armor through piercing damage.
+37. Equip `Buckler` and confirm the unit gains a small chance to stun on hit.
+39. Swap a unit between melee and ranged weapons and confirm its battlefield role and range update accordingly.
+40. Equip an offhand-capable weapon in `Weapon`, note its derived contribution, then move it into `Off Hand` and confirm the item-provided contribution drops to roughly half effectiveness.
+41. Equip `Saber` and confirm melee hits can apply bleed that keeps ticking damage once per second while the status lasts.
+42. Equip `War Hammer`, bunch enemy units together, and confirm one swing can damage multiple nearby targets instead of only the front unit.
+43. Equip `War Horn` on two nearby allies and confirm close units attack faster, with multiple nearby horns stacking.
+44. Equip `Spiked Leather Bracers` and confirm adjacent enemies take periodic contact damage while staying very close.
+45. Equip `Hunter's Guild Signet` on a ranged build and confirm its range and attack cadence improve, while the same item should not change a melee build.
+46. Equip `Bear Teeth Necklace` on a melee build and confirm its damage and attack cadence improve, while the same item should not change a ranged build.
+47. Confirm battle and debug readouts show multi-target/status/aura summaries for builds that now have those effects.
+48. Watch for a rare bounty enemy and confirm it has a yellow-gold tint layered over its normal unit color before it drops extra gold on death.
+49. March multiple units into the same lane position and confirm stacked marching units darken and lose some opacity so hidden columns remain readable.
 
 ## Camp Damage And Match End
 
@@ -347,7 +362,7 @@ Run these whenever a new unit, AI rule, lane rule, or balance change is added:
 2. Run `npm run ai:sim`.
 3. Confirm the AI harness completes, writes `reports/ai-sim-report.json`, and prints profile summaries plus any scenario failures.
 4. Confirm the AI harness spawn breakdown now uses readable enemy slot/build labels rather than only raw internal ids.
-4. Confirm the scenario suite includes a support-conversion probe so commander-specific opener behavior is covered by automation instead of only by manual playtests.
-5. Optionally rerun `npm run ai:sim -- --baseline=reports/ai-sim-report.json` and confirm the baseline comparison path works without errors.
-6. Confirm the build completes successfully.
-7. If the output changes because of new assets or bundling, note it in `docs/change-log.md` if it matters to future work.
+5. Confirm the scenario suite includes a support-conversion probe so commander-specific opener behavior is covered by automation instead of only by manual playtests.
+6. Optionally rerun `npm run ai:sim -- --baseline=reports/ai-sim-report.json` and confirm the baseline comparison path works without errors.
+7. Confirm the build completes successfully.
+8. If the output changes because of new assets or bundling, note it in `docs/change-log.md` if it matters to future work.

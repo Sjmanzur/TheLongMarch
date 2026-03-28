@@ -115,7 +115,7 @@ export class BattleScene extends Phaser.Scene {
     });
     this.unitDefinitions = [...this.playerUnitDefinitions, ...this.enemyUnitDefinitions];
     this.baseDefinitions = baseDefinitions;
-    this.rules = matchRules;
+    this.rules = this.callbacks.matchRules ?? matchRules;
     this.aiProfile = aiSpawnProfile;
     this.factionBonuses = this.callbacks.factionBonuses ?? {
       player: {},

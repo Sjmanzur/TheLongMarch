@@ -26,6 +26,52 @@ export function createSkillSystem(
     }
   }
 
+  function getFactionUnitColor(faction, definition) {
+    const isRanged = (definition?.attackRange ?? 0) >= 80;
+    if (faction === "player") {
+      return isRanged ? 0xcbe9ff : 0x5dc6ff;
+    }
+
+    return isRanged ? 0xffc2b8 : 0xff7d6b;
+  }
+
+  function convertUnitsToFaction(faction, unitCount = 1) {
+    const friendlyBase = matchState.getBase(faction);
+    const hostileUnits = matchState
+      .getUnits()
+      .filter((unit) => unit.faction !== faction && unit.hp > 0 && !unit.isDying)
+      .sort(
+        (left, right) =>
+          Math.abs(left.x - friendlyBase.x) - Math.abs(right.x - friendlyBase.x) ||
+          left.hp - right.hp
+      )
+      .slice(0, Math.max(0, Math.floor(Number(unitCount) || 0)));
+
+    if (!hostileUnits.length) {
+      return false;
+    }
+
+    for (const unit of hostileUnits) {
+      const definition = matchState.getDefinition(unit.definitionId);
+      const nextColor = getFactionUnitColor(faction, definition);
+      unit.faction = faction;
+      unit.lastDamagedBy = null;
+      unit.attackTimer = 0;
+      unit.rareKillGoldAmount = 0;
+      if (unit.bountyMarker) {
+        unit.bountyMarker.destroy();
+        unit.bountyMarker = null;
+      }
+      unit.sprite.fillColor = nextColor;
+      unit.baseFillColor = nextColor;
+      if (unit.healthBar?.fill) {
+        unit.healthBar.fill.fillColor = faction === "player" ? 0x87d37c : 0xd95f52;
+      }
+    }
+
+    return true;
+  }
+
   return {
     tryUseSkill(skillId, faction) {
       if (matchState.isFinished()) {
@@ -92,6 +138,10 @@ export function createSkillSystem(
           value: definition.value,
           durationSeconds: definition.durationSeconds
         });
+      } else if (definition.type === "convert-enemy-units") {
+        if (!convertUnitsToFaction(faction, definition.value)) {
+          return false;
+        }
       } else {
         return false;
       }

@@ -5,18 +5,18 @@
 1. The player starts on the main menu.
 2. The player enters the camp screen before starting the next battle or resolving the next war-path node.
 3. In camp, the player reviews fixed unit slots, equips active skills by dragging them into unlocked skill slots, and chooses the next reachable campaign node from the current war path.
-4. During battle, the player gains resource over time.
+4. During battle, the player gains resource over time, and later mission stages raise that income so upgraded armies can still be fielded.
 5. The player spends resource to spawn equipped units, respecting cooldowns.
 6. Enemy AI follows the same spawn rules as the player, using its own hidden resource pool, unit costs, and cooldowns.
 7. Units advance along a single lane toward the opposing base.
 8. Units stop when enemies are in range, attack until the target dies, then continue marching.
-9. Defeating a unit grants a resource reward to the faction that landed the killing blow.
+9. Defeating a unit grants a resource reward to the faction that landed the killing blow, with that reward derived from the unit's current build value rather than from a flat archetype-only payout.
 10. Ranged units show visible projectile travel as combat feedback without changing damage timing.
 11. Units that reach the enemy camp damage it directly.
 12. The match ends when one camp reaches zero HP.
 13. Victory grants 3 XP to the unlocked player unit slots that participated in the battle.
 14. Victory also grants 1 run XP to both the player run and the enemy run.
-15. When the player run levels up, camp presents 3 random upgrade choices drawn from active and passive skills, and the player chooses 1.
+15. When the player run levels up, camp presents 3 random upgrade choices drawn from active and passive skills, the player camp also recovers 25 HP, and the player chooses 1.
 16. Instead of taking one of those run-upgrade choices, the player can take 30 gold from the same modal.
 17. When the enemy run levels up, it chooses 1 upgrade from its own scored pool based on its current commander profile and the player's current build, then re-evaluates which owned active skill should be equipped for the next battle.
 18. Every 3 unit ranks, that unit slot earns 1 passive-ability choice from a role-appropriate random pool of 3 options.
@@ -37,17 +37,19 @@
   - Market
   - Training
   - Engineers Guild
-  - Event
+  - `?` Event
 32. Each region now budgets 1 to 2 `Market` nodes, 2 to 6 total `Event`-type nodes, and 0 to 1 `Engineers Guild` nodes, with an engineer pity rule that guarantees an early engineer in the next region if the previous region had none.
 33. Market access is node-gated instead of always available, and still offers 5 random non-repeating items for gold while allowing unused equipment to be sold for a fraction of its price.
-34. Items the player already owns in equipment or inventory are still eligible for rewards and market offers, but they are weighted 20% lower than unseen items.
-35. Some items are region-gated, so stronger gear only starts appearing from later regions onward.
-36. Engineers Guild access is also node-gated instead of always available, and it still handles player camp repairs plus persistent camp upgrades.
-37. Training nodes let the player spend gold to buy 1 specific attribute point for 1 chosen unlocked unit slot, while the training modal shows both drill cost and current gold and disables unaffordable drill buttons.
-38. Event nodes can either present authored modal choices with success odds and mixed rewards or punishments, or resolve an immediate random road outcome on launch.
-39. Event setbacks that escalate into combat launch the battle immediately instead of returning to camp first.
-40. Clearing a region exit battle grants an extra region-completion reward on top of the normal battle reward flow, currently front-loaded as bonus gold plus extra player and unit XP.
-41. Gold can also unlock additional unit slots and active-skill slots in camp, with each new slot costing more than the last.
+34. Market stock no longer auto-refreshes after battles or purchases; instead, each separate market visit rerolls a fresh offer set.
+35. Items the player already owns in equipment or inventory are still eligible for rewards and market offers, but they are weighted 20% lower than unseen items.
+36. Some items are region-gated, so stronger gear only starts appearing from later regions onward.
+37. Engineers Guild access is also node-gated instead of always available, and it still handles player camp repairs plus persistent camp upgrades.
+38. Training nodes let the player spend gold to buy 1 specific attribute point for 1 chosen unlocked unit slot, while the training modal shows both drill cost and current gold and disables unaffordable drill buttons.
+39. Event nodes can either present authored modal choices with success odds and mixed rewards or punishments, or resolve an immediate random road outcome on launch.
+40. Event modals show the player's current gold, level, and XP-to-next-level, and any choice that cannot be paid for is shown as inactive.
+41. Event setbacks that escalate into combat launch the battle immediately instead of returning to camp first.
+42. Clearing a region exit battle grants an extra region-completion reward on top of the normal battle reward flow, currently front-loaded as bonus gold plus extra player and unit XP, and also fully repairs the player camp.
+43. Gold can also unlock additional unit slots and active-skill slots in camp, with each new slot costing more than the last.
 42. Enemy camp damage does not persist between battles, so each new battle starts with the enemy camp at full HP.
 43. The enemy commander can still spend hidden gold on camp upgrades between victories through the same shared system, but enemy camp-repair details are not shown to the player in camp.
 44. Each war-path region also assigns its own enemy commander profile, so the enemy personality can change as the run advances from region to region.
@@ -76,10 +78,10 @@
 - Lane count: 1
 - Starting resource: 40
 - Maximum resource: 100
-- Resource income: 10 every 5 seconds
+- Resource income starts at 10 every 5 seconds and rises by 2 every 2 mission stages
 - Enemy starting resource: 40
 - Enemy maximum resource: 100
-- Enemy resource income: 10 every 5 seconds
+- Enemy resource income starts at 10 every 5 seconds and rises by 2 every 2 mission stages
 - Battle-start skill cooldown: full cooldown for both factions
 - Victory: enemy camp HP reaches 0
 - Defeat: player camp HP reaches 0
@@ -119,7 +121,7 @@
 - By default, camps deal no passive damage.
 - Camp upgrades can add a defensive projectile attack against nearby enemies.
 - Any hostile unit in camp attack range can damage the camp using its normal attack cadence.
-- The player can spend gold in camp to repair 1 HP at a time, repair 5 HP at a discounted rate, or repair the camp to full at a larger discount.
+- The player can spend gold in camp to repair 1 HP at a time, repair 5 HP at a discounted rate, or repair the camp to full at a larger but now meaningfully scaled discount instead of near-free full restores.
 - Camp upgrades can currently improve:
   - camp projectile defense
   - camp max HP
@@ -170,7 +172,7 @@
 - Locked slots stay visible as future unlock hooks but cannot be used yet.
 - The next locked unit slot and the next locked skill slot can now be unlocked with gold in camp.
 - Unlocking an extra unit slot now immediately assigns a random standard melee or ranged player base to that slot.
-- Newly unlocked unit slots begin with default stats, starter weapons, and no extra rank investment beyond the slot's own persisted progression data.
+- Newly unlocked unit slots now catch up to the lowest currently unlocked player slot rank, start with the matching unspent attribute-point budget, queue any passive-choice milestones that rank implies, and still receive their normal starter weapons.
 - Camp includes:
   - a full-width war-path campaign panel
   - a primary route-action button that changes with the currently selected node
@@ -195,6 +197,7 @@
 - The market modal is normally reached through a `Market` node and its exit action finishes that node once the player is done shopping.
 - Training nodes open a modal that lets the player buy 1 targeted attribute point for 1 chosen unlocked unit slot before continuing the march, shows current gold alongside drill cost, and still advances the route if the player leaves without buying.
 - Event nodes open authored choice cards that show success odds plus success and failure summaries.
+- Event choice buttons become inactive when the player cannot currently afford their gold cost.
 - Immediate-outcome event nodes apply their rolled result as soon as the player launches them and then advance the route.
 - Clicking an unlocked unit slot opens a unit-sheet modal for that unit.
 - The camp main screen no longer keeps a persistent selected unit or skill detail square.
@@ -213,6 +216,11 @@
   - a compact summary strip first
   - attributes in their own section
   - derived combat stats in a separate section directly underneath
+- Attribute helper tooltips now show exact per-point impact:
+  - Strength: +2 melee attack damage
+  - Agility: +4 move speed and -0.04 attack interval
+  - Dexterity: +2 ranged attack damage and +8 range
+  - Vitality: +10 max HP
 - The camp action buttons sit in the top summary row so the screen reads like a compact mission briefing instead of a split details dashboard.
 - The camp action buttons align with the player-level summary cards in the top summary row.
 - The camp summary row keeps the smaller player-level / XP counters on the left and a tighter grouped action cluster on the right.
@@ -279,6 +287,7 @@
 - Buying from the market adds the item directly to the run inventory.
 - Selling works only on unequipped inventory items and returns a fraction of the item's market price, with a minimum sell value of 1 gold.
 - The unit-sheet modal shows available items as small draggable icon squares with hover tooltips instead of large click-to-equip cards.
+- Equipped items can also be dragged back into inventory to unequip them, and offhand-capable items can be dragged between `Weapon` and `Off Hand` when the current loadout allows it.
 - The unit-sheet modal arranges equipped slots as a compact body-layout silhouette:
   - Head centered above the upper equipment pair
   - Torso and Arms side by side
@@ -359,6 +368,7 @@
   - Reset all current unit and skill cooldowns
   - Reduce current and new cooldowns by up to 2 seconds for a short duration
   - Make all friendly units stronger for 10 seconds
+  - Convert the most threatening enemy unit, then 2 units at later levels
 - When War Drum is used, the battlefield gives a brief visual flash so the player can notice the effect.
 - When the stun skill is used, the battlefield gives a blue flash and affected enemy units blink while stunned.
 - When the heal skill is used, affected units briefly show a fading red overlay.
@@ -381,6 +391,7 @@
 - Weapons can be one-handed or two-handed.
 - Weapons define whether the unit currently fights as melee or ranged.
 - Two-handed weapons prevent using an off-hand item at the same time.
+- If a weapon is allowed in the off hand, its item-provided effects are only 50% effective there.
 - The current starter weapons are:
   - Unit 1 / Melee Base: Club
   - Unit 2 / Ranged Base: Throwing Stone

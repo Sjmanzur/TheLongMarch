@@ -470,8 +470,7 @@ function createRegionConnections(region, randomFn = Math.random) {
   }
 
   const entryTargets = nodesByDepth.get(1) ?? [];
-  const entryNode = region.nodes.find((node) => node.nodeId === region.entryNodeId);
-  for (const node of pickConnectionTargets(entryNode ?? { lane: 0 }, entryTargets, randomFn)) {
+  for (const node of entryTargets) {
     createConnection(connectionSet, region.entryNodeId, node.nodeId);
   }
 

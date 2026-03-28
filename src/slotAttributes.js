@@ -2,30 +2,36 @@ import {
   getCombatStyleFromEquipment,
   getEquipmentEntries,
   getEquipmentModifierTotals,
-  getEquipmentSummary
+  getEquipmentSummary,
+  getItemMarketPrice
 } from "./equipment.js";
 import { getResolvedUnitPassives } from "./unitPassiveProgression.js";
+import { battleBalance } from "../data/gameConfig.js";
 
 export const SLOT_ATTRIBUTE_DEFINITIONS = [
   {
     key: "strength",
     label: "Strength",
-    description: "Affects melee attack damage."
+    description: "Improves melee striking power.",
+    effectLines: ["+2 melee attack damage per point."]
   },
   {
     key: "agility",
     label: "Agility",
-    description: "Affects movement speed and attack speed."
+    description: "Improves footwork and attack tempo.",
+    effectLines: ["+4 move speed per point.", "-0.04 attack interval per point."]
   },
   {
     key: "dexterity",
     label: "Dexterity",
-    description: "Affects ranged attack damage and range."
+    description: "Sharpens ranged pressure.",
+    effectLines: ["+2 ranged attack damage per point.", "+8 ranged attack range per point."]
   },
   {
     key: "vitality",
     label: "Vitality",
-    description: "Affects maximum HP."
+    description: "Keeps the unit alive longer.",
+    effectLines: ["+10 maximum HP per point."]
   }
 ];
 
@@ -199,6 +205,25 @@ function summarizeOnHitStatuses(statusEffects = []) {
   return summary;
 }
 
+function computeDerivedKillReward(definition, slot, equipmentDefinitions = []) {
+  const baseReward = Math.max(1, Number(definition?.reward) || 0);
+  const slotRank = Math.max(1, Number(slot?.level) || 1);
+  const equipmentValue = equipmentDefinitions.reduce(
+    (sum, itemDefinition) => sum + getItemMarketPrice(itemDefinition),
+    0
+  );
+
+  return Math.max(
+    1,
+    Math.round(
+      baseReward +
+        equipmentValue /
+          Math.max(1, Number(battleBalance.unitKillRewardEquipmentValueDivisor) || 1) +
+        (slotRank - 1) * Math.max(0, Number(battleBalance.unitKillRewardPerRank) || 0)
+    )
+  );
+}
+
 export function deriveUnitDefinition(definition, slot) {
   const baseAttributes = sanitizeSlotAttributes(slot?.attributes);
   const effectiveAttributes = {
@@ -279,6 +304,7 @@ export function deriveUnitDefinition(definition, slot) {
     effectiveAttributes,
     equipmentDefinitions: getEquipmentEntries(slot?.equipment),
     equipmentSummary: getEquipmentSummary(slot?.equipment),
+    level: Math.max(1, Number(slot?.level) || 1),
     maxHp: definition.maxHp + maxHpBonus + (equipmentTotals.statModifiers.maxHp ?? 0),
     maxAttackTargets: Math.max(1, equipmentTotals.combatEffects.maxAttackTargets ?? 1),
     moveSpeed: Math.max(8, definition.moveSpeed + moveSpeedBonus + (equipmentTotals.statModifiers.moveSpeed ?? 0)),
@@ -294,6 +320,14 @@ export function deriveUnitDefinition(definition, slot) {
     stunChance,
     stunDurationSeconds
   };
+
+  derivedDefinition.reward = computeDerivedKillReward(
+    definition,
+    slot,
+    derivedDefinition.equipmentDefinitions
+      .map((entry) => entry.definition)
+      .filter(Boolean)
+  );
 
   return {
     ...derivedDefinition,

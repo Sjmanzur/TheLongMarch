@@ -306,6 +306,7 @@ Revisa tambien:
   - starter weapon de la base
 
 Hoy los slots desbloqueados del jugador eligen entre las bases disponibles del jugador, no entre clases cerradas.
+Ademas, el slot nuevo ya no entra siempre en Rank 1: ahora se pone al dia con el menor rank actualmente desbloqueado, recibe los puntos de atributo correspondientes y cola cualquier passive choice que ese rank implique.
 
 ### Si Quieres Quitar Una Base
 
@@ -386,7 +387,9 @@ El slot define la progresion persistente.
 - supply inicial
 - supply maximo
 - tick de income
+- escalado del income por `missionStage`
 - cooldown inicial de skills al empezar la batalla
+- reward de supply por kill segun gear y rank
 - oro por victoria
 - oro por kills
 - reward fallback de level up
@@ -394,6 +397,7 @@ El slot define la progresion persistente.
 - cantidad de choices
 - costos de unlocks
 - costo base de training
+- costo real de `full repair`
 - maximos de campaign
 - thresholds de AI
 
@@ -416,6 +420,12 @@ export const economyBalance = {
 ### Regla
 
 Si un numero es generico y reusable, primero intenta ponerlo en `data/gameConfig.js`.
+
+Nota practica:
+
+- el market ya no se rellena solo por comprar o por ganar una batalla
+- el stock se rerrollea al entrar a cada visita de market
+- el income de batalla ahora puede escalar por progreso del campaign
 
 ## Cambiar Equipamiento Inicial Del Jugador Y Del Enemigo
 
@@ -500,6 +510,12 @@ No olvides agregar su starter gear aca. Si no lo haces:
 - `baseAttackRange`
 - `conditionalModifiers`
 - `combatEffects`
+
+Reglas practicas del sistema actual:
+
+- si un arma puede ir en `weapon` y `offhand`, decláralo en `allowedSlots`
+- si un arma se equipa en `offhand`, sus modificadores y efectos se aplican al `50%`
+- si el arma es `two-handed`, bloqueará `offhand`
 
 ### Quien Lee Estos Datos
 
@@ -655,6 +671,13 @@ Tambien debes tocar:
 - el sistema de batalla que use esa stat
 - tooltips/UI si hace falta mostrarla
 
+Recordatorio para el authoring actual de atributos del slot:
+
+- `Strength`: `+2` dano melee por punto
+- `Agility`: `+4` move speed y `-0.04` attack interval por punto
+- `Dexterity`: `+2` dano ranged y `+8` rango por punto
+- `Vitality`: `+10` HP maximo por punto
+
 ### Si Agregas Un Efecto De Combate Nuevo
 
 Tambien debes tocar:
@@ -710,6 +733,17 @@ Cada skill activa vive en `activeSkillTrees`.
   - icon rendering
 - `src/enemyAi.js`
   - equip y timing AI
+
+### Tipos Actuales Ya Soportados
+
+- `resource`
+- `damage-all-enemies`
+- `stun-all-enemies`
+- `heal-all-friendlies`
+- `reset-cooldowns`
+- `cooldown-haste`
+- `damage-boost`
+- `convert-enemy-units`
 
 ### Ejemplo
 

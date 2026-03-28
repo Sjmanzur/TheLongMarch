@@ -2,6 +2,15 @@
 
 ## 2026-03-27
 
+- Added drag-and-drop handling for already equipped gear in the unit sheet, so compatible items can now move between `Weapon` and `Off Hand` and any equipped item can be dragged back into inventory to unequip it.
+- Adjusted player-slot sanitization so starter gear is still seeded for new or legacy slots, but intentionally unequipped gear no longer silently reappears after a refresh.
+- Added exact numeric attribute-help tooltip copy, player-camp recovery of 25 HP per player run level gained, and full camp restoration when a region is cleared.
+- Added a generic 50%-effectiveness penalty for weapons carried in the off hand, keeping offhand-capable weapons flexible without letting them match full main-hand power.
+- Rebalanced early and mid-run battle economy by adding mission-stage-scaled resource ticks, making kill-resource rewards depend on unit gear and rank, and raising full-repair pricing so army upgrades are less choked by overly tight gold/supply pacing.
+- Changed market flow so stock no longer auto-restocks after purchases or victories and instead rerolls once per market visit, while newly unlocked unit slots now catch up to the lowest currently unlocked player-slot rank with matching attribute points and pending passive milestones.
+- Renamed campaign `Event` node labels to `?`, made authored/immediate event modals show current gold, run level, and XP-to-next-level, and disabled event/training actions when the player cannot afford them.
+- Added attribute helper tooltips in the unit sheet and guaranteed that each region-entry battle now connects to every node in the next map step so the first fork is always fully visible.
+- Added the new active-skill path `Turncoat Order`, which converts the most threatening enemy unit at level 1 and 2 enemy units at later levels, and taught the AI to value and cast that new control skill.
 - Added data-driven combat-status support for bleeding, burning, and poison-threshold kills, plus item-driven splash attacks and unit-owned support / proximity auras inside the shared combat system.
 - Extended equipment aggregation and derived-unit stats so items can now author conditional melee/ranged bonuses and richer combat-effect payloads without adding one-off controller code.
 - Added War Horn, Dueling Sword, Saber, Cloth Hood, Cloth Mantle, Spiked Leather Bracers, War Hammer, Hunter's Guild Signet, Bear Teeth Necklace, Iron Knuckles, Cloth Handwraps, and Metal Tower Shield to the item pool.

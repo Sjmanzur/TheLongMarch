@@ -46,6 +46,7 @@ For the full beginner-safe walkthrough, read `docs/content-authoring-guide.md` f
 3. If you want custom icon art, set `iconFile` in the same tree object. The camp and battle UI now read that icon metadata directly from `data/runUpgrades.js`, so you do not need to wire the icon again in controller or HUD scripts.
 4. If you want the smarter enemy AI to value the skill correctly, add optional `aiTags` such as `economy`, `tempo`, `offense`, `burst`, `defense`, `sustain`, or `control`.
 5. Reuse an existing `type` if the effect already exists. If you do that, the run-upgrade pool, camp choice dialog, and battle loadout flow will pick it up automatically.
+   Current supported active-skill types include `resource`, `damage-all-enemies`, `stun-all-enemies`, `heal-all-friendlies`, `reset-cooldowns`, `cooldown-haste`, `damage-boost`, and `convert-enemy-units`.
 6. If the skill needs a brand-new effect type, add the behavior to `src/game/systems/skillSystem.js` and any matching battlefield visual to `src/game/scene/BattleScene.js`.
 7. If you skip `iconFile`, the UI automatically falls back to the tree's `iconLabel` or a short monogram.
 
@@ -161,6 +162,7 @@ For the full beginner-safe walkthrough, read `docs/content-authoring-guide.md` f
 1. Open `data/gameConfig.js`.
 2. Adjust the grouped values for:
    - battle economy
+   - mission-stage battle-income scaling
    - camp HP
    - camp repair ratios and camp-upgrade balance
    - camp slot counts and unlock defaults
@@ -168,4 +170,4 @@ For the full beginner-safe walkthrough, read `docs/content-authoring-guide.md` f
    - run XP scaling
    - unit-rank XP scaling
    - passive-choice cadence and counts
-3. Use `data/campEconomy.js`, `data/matchRules.js`, and progression helpers as readers of that config, not as new places to introduce duplicate balance constants.
+3. Use `data/campEconomy.js`, `data/matchRules.js`, and progression helpers as readers of that config, not as new places to introduce duplicate balance constants. Market stock now rerolls on each visit instead of auto-restocking after purchases or victories.

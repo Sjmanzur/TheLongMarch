@@ -5,6 +5,7 @@ import {
   playerStarterEquipmentByUnitId
 } from "../data/itemDefinitions.js";
 import { getItemSellPrice as getCampItemSellPrice } from "../data/campEconomy.js";
+import { battleBalance } from "../data/gameConfig.js";
 
 // Equipment helpers are the bridge between authored item data and runtime loadouts.
 // If a new item uses existing modifier fields, most content work should stop in data files.
@@ -220,6 +221,17 @@ function normalizeStatusPayload(statusEffect) {
   };
 }
 
+function scaleNumber(value, multiplier = 1) {
+  return (Number(value) || 0) * multiplier;
+}
+
+function getOffhandWeaponEffectivenessMultiplier() {
+  return Math.max(
+    0,
+    Math.min(1, Number(battleBalance.offhandWeaponEffectivenessMultiplier) || 0.5)
+  );
+}
+
 function normalizeAttackIntervalAura(aura) {
   if (!aura) {
     return null;
@@ -243,14 +255,14 @@ function normalizeProximityDamageAura(aura) {
   };
 }
 
-function applyModifierBundleToTotals(totals, bundle = {}) {
+function applyModifierBundleToTotals(totals, bundle = {}, multiplier = 1) {
   for (const [key, value] of Object.entries(bundle.attributeModifiers ?? {})) {
-    totals.attributeModifiers[key] += Number(value) || 0;
+    totals.attributeModifiers[key] += scaleNumber(value, multiplier);
   }
 
   for (const [key, value] of Object.entries(bundle.statModifiers ?? {})) {
     if (key in totals.statModifiers) {
-      totals.statModifiers[key] += Number(value) || 0;
+      totals.statModifiers[key] += scaleNumber(value, multiplier);
     }
   }
 
@@ -258,30 +270,47 @@ function applyModifierBundleToTotals(totals, bundle = {}) {
   if (attackSplash) {
     totals.combatEffects.attackSplashRadius = Math.max(
       totals.combatEffects.attackSplashRadius,
-      Math.max(0, Number(attackSplash.radius) || 0)
+      Math.max(0, scaleNumber(attackSplash.radius, multiplier))
     );
+    const maxTargets = Math.max(1, Number(attackSplash.maxTargets) || 1);
     totals.combatEffects.maxAttackTargets = Math.max(
       totals.combatEffects.maxAttackTargets,
-      Math.max(1, Number(attackSplash.maxTargets) || 1)
+      1 + Math.max(0, Math.round((maxTargets - 1) * multiplier))
     );
   }
 
   for (const statusEffect of bundle.combatEffects?.onHitStatuses ?? []) {
-    const normalizedStatus = normalizeStatusPayload(statusEffect);
+    const normalizedStatus = normalizeStatusPayload({
+      ...statusEffect,
+      chance: scaleNumber(statusEffect?.chance, multiplier),
+      durationSeconds: scaleNumber(statusEffect?.durationSeconds, multiplier),
+      damagePerSecond: scaleNumber(statusEffect?.damagePerSecond, multiplier),
+      damagePerStep: scaleNumber(statusEffect?.damagePerStep, multiplier),
+      distanceStep: scaleNumber(statusEffect?.distanceStep, multiplier),
+      thresholdHp: scaleNumber(statusEffect?.thresholdHp, multiplier)
+    });
     if (normalizedStatus) {
       totals.combatEffects.onHitStatuses.push(normalizedStatus);
     }
   }
 
   for (const aura of bundle.combatEffects?.allyAttackIntervalAuras ?? []) {
-    const normalizedAura = normalizeAttackIntervalAura(aura);
+    const normalizedAura = normalizeAttackIntervalAura({
+      ...aura,
+      radius: scaleNumber(aura?.radius, multiplier),
+      attackIntervalOffset: scaleNumber(aura?.attackIntervalOffset, multiplier)
+    });
     if (normalizedAura && normalizedAura.attackIntervalOffset > 0 && normalizedAura.radius > 0) {
       totals.combatEffects.allyAttackIntervalAuras.push(normalizedAura);
     }
   }
 
   for (const aura of bundle.combatEffects?.proximityDamageAuras ?? []) {
-    const normalizedAura = normalizeProximityDamageAura(aura);
+    const normalizedAura = normalizeProximityDamageAura({
+      ...aura,
+      radius: scaleNumber(aura?.radius, multiplier),
+      damage: scaleNumber(aura?.damage, multiplier)
+    });
     if (normalizedAura && normalizedAura.damage > 0 && normalizedAura.radius > 0) {
       totals.combatEffects.proximityDamageAuras.push(normalizedAura);
     }
@@ -336,14 +365,19 @@ export function getEquipmentModifierTotals(loadout, context = {}) {
       totals.weapon = entry.definition;
     }
 
-    applyModifierBundleToTotals(totals, entry.definition);
+    const effectivenessMultiplier =
+      entry.key === "offhand" && entry.definition.slot === "weapon"
+        ? getOffhandWeaponEffectivenessMultiplier()
+        : 1;
+
+    applyModifierBundleToTotals(totals, entry.definition, effectivenessMultiplier);
 
     for (const bundle of entry.definition.conditionalModifiers ?? []) {
       if (!doesConditionalBundleApply(bundle, context)) {
         continue;
       }
 
-      applyModifierBundleToTotals(totals, bundle);
+      applyModifierBundleToTotals(totals, bundle, effectivenessMultiplier);
     }
   }
 
@@ -531,6 +565,11 @@ export function describeItemModifiers(itemDefinition) {
     lines.unshift(
       `${itemDefinition.weaponStyle === "ranged" ? "Ranged" : "Melee"} ${itemDefinition.handedness === "two-handed" ? "Two-Handed" : "One-Handed"}`
     );
+    if (getItemAllowedSlots(itemDefinition).includes("offhand")) {
+      lines.push(
+        `Off Hand: ${Math.round(getOffhandWeaponEffectivenessMultiplier() * 100)}% effectiveness`
+      );
+    }
   }
 
   return lines;
