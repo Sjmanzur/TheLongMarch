@@ -24,8 +24,7 @@ function createFallbackEnemyBuildSlots(fallbackDefinitions) {
   return fallbackDefinitions.map((definition, index) => ({
     slotId: `enemy-unit-slot-${index + 1}`,
     displayName: definition.name,
-    unitBaseDefinitionId: definition.sharedBaseDefinitionId ?? null,
-    unitDefinitionId: definition.id,
+    unitId: definition.id,
     buildRole: definition.defaultBuildRole ?? null,
     level: 1,
     attributes: createDefaultSlotAttributes(),
@@ -35,7 +34,7 @@ function createFallbackEnemyBuildSlots(fallbackDefinitions) {
 }
 
 function getEnemyBuildSlotDefinitionId(buildSlot) {
-  return getEnemyUnitDefinition(buildSlot?.unitDefinitionId ?? buildSlot?.unitBaseDefinitionId ?? null)?.id ?? null;
+  return getEnemyUnitDefinition(buildSlot?.unitId ?? null)?.id ?? null;
 }
 
 function getMirroredPlayerSlot(sourceProgressionSlots, index) {

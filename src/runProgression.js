@@ -30,8 +30,8 @@ function shuffle(list, randomFn = Math.random) {
 const activeSkillTreeMap = new Map(activeSkillTrees.map((tree) => [tree.id, tree]));
 const passiveSkillTreeMap = new Map(passiveSkillTrees.map((tree) => [tree.id, tree]));
 
-// Run XP can drift in older saves when balance changes. Normalizing it on load prevents
-// impossible "overfilled" states from surviving indefinitely in persistence.
+// Run XP can drift when balance changes. Normalizing it on load prevents impossible
+// "overfilled" states from lingering in the current persisted profile.
 function getMinimumNextLevelXp(level) {
   return (
     playerRunBalance.startingNextLevelXp +

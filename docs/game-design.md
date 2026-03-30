@@ -23,10 +23,10 @@
 19. When a unit slot has a passive choice waiting, clicking that unit slot in camp opens a required choice modal for that unit.
 20. Instead of taking one of those unit-passive choices, the player can take 1 extra attribute point for that slot from the same modal.
 21. After each victory, the player also gets a battle-reward choice between 3 random equipment items.
-22. Victory also grants persistent gold based on mission stage, enemy units killed, spared supply, and any rare bounty drops earned during that battle.
+22. Victory also grants persistent gold based on mission stage, battle speed, spared supply, and any rare bounty drops earned during that battle.
 23. Player camp HP persists between battles instead of fully resetting after every victory.
 24. The chosen item is added to the run inventory and can be equipped onto a unit from camp.
-25. After each victory, the enemy also evaluates a hidden weighted reward mini-pool, selects the most valuable equipment option for its current build, and equips it if the upgrade is worthwhile.
+25. After each victory, the enemy also evaluates a hidden percent-rolled reward mini-pool, selects the most valuable equipment option for its current build, and equips it if the upgrade is worthwhile.
 26. The campaign run is structured as 4 themed regions with an entry battle, an exit battle, and a generated branching route between them.
 27. Each internal route step renders as an interconnected node graph inspired by Slay the Spire on a fixed 5-lane map, with 3 to 5 nodes per step so committing to one branch can block nodes farther ahead.
 28. Each node should connect to 1 to 3 nodes on the next step, with adjacent-step links allowed to shift straight ahead, 1 lane, or 2 lanes.
@@ -41,14 +41,14 @@
 32. Each region now budgets 1 to 2 `Market` nodes, 2 to 6 total `Event`-type nodes, and 0 to 1 `Engineers Guild` nodes, with an engineer pity rule that guarantees an early engineer in the next region if the previous region had none.
 33. Market access is node-gated instead of always available, and still offers 5 random non-repeating items for gold while allowing unused equipment to be sold for a fraction of its price.
 34. Market stock no longer auto-refreshes after battles or purchases; instead, each separate market visit rerolls a fresh offer set.
-35. Items the player already owns in equipment or inventory are still eligible for rewards and market offers, but they are weighted 20% lower than unseen items.
+35. Items the player already owns in equipment or inventory are still eligible for rewards and market offers, but their effective offer chance is reduced by 20% compared to unseen items.
 36. Some items are region-gated, so stronger gear only starts appearing from later regions onward.
 37. Engineers Guild access is also node-gated instead of always available, and it still handles player camp repairs plus persistent camp upgrades.
 38. Training nodes let the player spend gold to buy 1 specific attribute point for 1 chosen unlocked unit slot, while the training modal shows both drill cost and current gold and disables unaffordable drill buttons.
 39. Event nodes can either present authored modal choices with success odds and mixed rewards or punishments, or resolve an immediate random road outcome on launch.
 40. Event modals show the player's current gold, level, and XP-to-next-level, and any choice that cannot be paid for is shown as inactive.
 41. Event setbacks that escalate into combat launch the battle immediately instead of returning to camp first.
-42. Clearing a region exit battle grants an extra region-completion reward on top of the normal battle reward flow, currently front-loaded as bonus gold plus extra player and unit XP, and also fully repairs the player camp.
+42. Clearing a region exit battle grants an extra region-completion reward on top of the normal battle reward flow, currently front-loaded as bonus gold plus 3 player run XP plus 2 unit-slot XP to each unlocked unit, and also fully repairs the player camp.
 43. Gold can also unlock additional unit slots and active-skill slots in camp, with each new slot costing more than the last.
 42. Enemy camp damage does not persist between battles, so each new battle starts with the enemy camp at full HP.
 43. The enemy commander can still spend hidden gold on camp upgrades between victories through the same shared system, but enemy camp-repair details are not shown to the player in camp.
@@ -85,8 +85,9 @@
 - Battle-start skill cooldown: full cooldown for both factions
 - Victory: enemy camp HP reaches 0
 - Defeat: player camp HP reaches 0
-- Victory gold starts at 6 on mission stage 1 and increases with later stages.
-- Victory gold also scales with enemy kills, spared supply, and rare bounty drops from enemy kills.
+- Victory gold starts from a mission-stage base value and increases with later stages.
+- Victory gold also gains a speed bonus when the battle is won quickly, still gains thrift gold from spared supply, and still adds rare bounty drops from enemy kills.
+- Enemy kills no longer add direct bonus gold on their own.
 - Rare bounty drops from enemy kills are intentionally uncommon.
 - Rare bounty enemies should be visually identifiable through a yellow-gold tint layered over their normal color.
 
@@ -253,8 +254,10 @@
 - The unit sheet shows the unit's currently unlocked passive abilities.
 - Unit passive abilities have levels, and once a passive is chosen its upgraded versions can appear again in later unit-passive choice pools.
 - The unit-passive choice dialog also includes a small fallback button that grants 1 extra attribute point instead of a passive.
+- Unit and equipment `attackDamage` now act as a central power value, while actual per-hit damage is rolled inside a derived runtime range that depends on stats, gear, and temporary battle effects.
+- Critical chance and critical damage are also derived combat stats and are shown in camp/debug readouts.
 - Current unit passive pool includes:
-  - Battle Dash
+  - Ramming
   - Stunning Blows
   - Nimble Footwork
   - Iron Guard
@@ -282,8 +285,9 @@
   - a unit-sheet modal accessible from each unlocked unit card
 - Choosing a battle-reward item adds it to the run inventory and returns the player to camp without automatically opening the unit-sheet modal.
 - The battle-reward modal also summarizes the gold gained from that victory.
-- The market offers 5 weighted random non-repeating items at a time.
-- Battle-reward item choices also come from the same weighted item pool as the market.
+- The market offers 5 non-repeating items at a time from the same shared item families as rewards.
+- Each item's `chanceOfferInRegionX` is treated as a literal percent chance rolled once per reward or market set, not as a relative weight; `0` blocks that region entirely and `1` is meant to feel genuinely rare.
+- Battle-reward item choices also come from the same percent-rolled item pipeline as the market.
 - Buying from the market adds the item directly to the run inventory.
 - Selling works only on unequipped inventory items and returns a fraction of the item's market price, with a minimum sell value of 1 gold.
 - The unit-sheet modal shows available items as small draggable icon squares with hover tooltips instead of large click-to-equip cards.
@@ -351,6 +355,7 @@
 - Camp warns before battle start with an in-app confirmation dialog if the unlocked active skill slot is left empty.
 - The player can equip owned active skills in camp, while passive skills are always-on once unlocked for the run.
 - The enemy keeps its own run level, owned skills, passive bonuses, currently equipped active skill, hidden gold, camp upgrades, and slot builds between battles within the same region.
+- That hidden enemy progression is still intentionally conservative in early regions: opening parity suppresses pre-battle setup, early hidden gold is lower than before, and post-battle camp spending is capped so the second battle does not jump into a full camp-upgrade stack too easily.
 - The enemy does not keep one commander for the full run anymore; a new region can assign a new commander and trigger a full hidden respec of that region-owned enemy state.
 - Enemy regional build slots now persist for the life of the current region, then are replaced by the next commander's freshly replanned regional doctrine when the campaign advances.
 - Enemy camp damage still does not persist between battles, even though enemy camp upgrades and hidden gold now belong to the current region commander.
@@ -388,68 +393,75 @@
   - off-hand items
   - arms gear
   - amulets
+- The current live item pool is intentionally narrow and content-owned: weapons plus offhand shields, chest armor, arms gear, leg armor, and head armor, even though the loadout layout still reserves the wider equipment silhouette for future expansions.
 - Weapons can be one-handed or two-handed.
 - Weapons define whether the unit currently fights as melee or ranged.
 - Two-handed weapons prevent using an off-hand item at the same time.
 - If a weapon is allowed in the off hand, its item-provided effects are only 50% effective there.
+- Enemy ranged builds no longer auto-equip melee weapons into `Off Hand`; that sidearm flexibility is preserved for the player loadout system, but the enemy planner now keeps ranged slots focused on their actual ranged build identity.
 - The current starter weapons are:
   - Unit 1 / Melee Base: Club
   - Unit 2 / Ranged Base: Throwing Stone
 - Equipment can modify both slot attributes and combat stats.
 - Current extra combat stats introduced by equipment are:
-  - armor
   - piercing damage
-  - dodge chance
   - stun chance
   - on-hit status application
   - multi-target splash attacks
-  - nearby ally attack-speed auras
-  - close-range damage auras
-- Armor reduces incoming damage by a flat amount.
+  - line-pierce shots
+  - repeated hit rolls
 - Piercing damage ignores the same amount of target armor.
-- Dodge chance gives a chance to ignore an incoming hit.
 - Stun chance gives a chance to stun the current target on hit.
 - Bleeding causes a unit to take flat damage every second while the status lasts.
 - Burning causes a unit to take damage every configured distance traveled while the status lasts.
 - Poisoning creates a death threshold: once the unit's HP is reduced to that poisoned threshold or lower, it dies immediately.
 - Splash attacks can hit multiple enemy units in the same swing when equipment grants extra targets and splash radius.
-- The current item pool actively uses bleed, splash, and aura hooks, while burning and poisoning are now implemented as reusable combat hooks ready for future items, passives, or skills.
-- Current reward-pool items include:
-  - Leather Cap
-  - Chain Mail
-  - Longsword
-  - Bow
-  - Shortsword
-  - Buckler
-  - Hatchet
-  - Leather Boots
-  - Kite Shield
-  - Sling
-  - Leather Gloves
-  - Leather Armor
-  - Throwing Lance
-  - Pickaxe
-  - Iron Boots
-  - Sandals
-  - Crossbow
+- The current weapon roster actively uses bleed, splash, line-pierce, repeated-hit, stun, and kill-reward hooks. Burning and poisoning are implemented in runtime and ready for future content, even though the current weapon table does not yet ship a live burning weapon and all current poison chances are zero.
+- The current shield roster actively uses armor, stun chance, kill-reward scaling, literal per-region offer percentages, and one live immunity hook through `Kite Shield` stun immunity.
+- The current chest-armor roster actively uses armor, dodge chance, kill-reward scaling, and literal per-region offer percentages through the `torso` slot.
+- The current arms-gear roster actively uses attack-speed modifiers, armor, kill-reward scaling, literal per-region offer percentages, a proximity-damage aura on `Spiked Leather Vambraces`, and a ranged-only range bonus on `Hunter Gloves`.
+- The current leg-armor roster actively uses movement bonuses, armor, kill-reward scaling, literal per-region offer percentages, and a dodge-focused mobility variant through `Felt Boots`.
+- The current head-armor roster actively uses armor, kill-reward scaling, literal per-region offer percentages, and a light dodge-focused variant through `Cloth Hood`.
+- Current reward-pool weapons include:
   - Dagger
-  - Gambeson
-  - War Horn
+  - Wooden Shortsword
+  - Iron Shortsword
   - Dueling Sword
   - Saber
-  - Cloth Hood
-  - Cloth Mantle
-  - Spiked Leather Bracers
+  - Scimitar
+  - Katana
+  - Falchion
+  - Longsword
+  - Greatsword
+  - Handaxe
+  - Great Axe
+  - Mace
+  - Morning Star
+  - Flail
+  - Spear
+  - Pickaxe
   - War Hammer
-  - Hunter's Guild Signet
-  - Bear Teeth Necklace
   - Iron Knuckles
-  - Cloth Handwraps
-  - Metal Tower Shield
+  - Throwing Axe
+  - Throwing Knives
+  - Shuriken
+  - Bowler
+  - Shortbow
+  - Longbow
+  - Crossbow
+  - Heavy Crossbow
+  - Handcannon
+  - Sling
+- `Club` and `Throwing Stone` remain starter-only weapons and are not part of the normal reward/market pool.
+- Shields are all offhand-only and can enter rewards/markets through their authored regional offer percentages.
+- Chest armors are all torso-only and can enter rewards/markets through their authored regional offer percentages.
+- Arms gear is all arms-slot-only and can enter rewards/markets through its authored regional offer percentages.
+- Leg armor is all legs-slot-only and can enter rewards/markets through its authored regional offer percentages.
+- Head armor is all head-slot-only and can enter rewards/markets through its authored regional offer percentages.
 - Current example equipment effects include:
   - flat cost changes
-  - flat armor changes
   - flat attack-damage changes
+  - damage-variance changes around the rolled min-max hit range
   - attack-speed changes through attack-interval adjustment
   - range changes
   - movement-speed changes
@@ -457,10 +469,10 @@
   - piercing-damage bonuses
   - stun-chance bonuses
   - on-hit bleed applications
-  - melee- or ranged-only conditional stat bonuses
-  - nearby ally attack-speed auras
-  - adjacent-enemy damage auras
   - multi-target splash attacks
+  - line-pierce shots
+  - repeated hit rolls
+  - kill-reward bonuses on especially valuable weapons
 
 ## Expansion Hooks
 

@@ -54,7 +54,11 @@ export function getItemAllowedSlots(itemDefinition) {
 
 // Reward/market weighting is read from item data so content rarity can be tuned without
 // changing reward logic in appProfile or UI code.
-export function getItemOfferChance(itemDefinition) {
+export function getItemOfferChance(itemDefinition, { regionIndex = 0 } = {}) {
+  if (Array.isArray(itemDefinition?.offerChancesByRegion)) {
+    return Math.max(0, Number(itemDefinition.offerChancesByRegion[regionIndex]) || 0);
+  }
+
   return Math.max(0, Number(itemDefinition?.offerChance) || 0);
 }
 
@@ -156,17 +160,17 @@ export function getRewardPoolItems(offerContext = {}) {
   return itemDefinitions.filter(
     (item) =>
       item.inRewardPool &&
-      getItemOfferChance(item) > 0 &&
+      getItemOfferChance(item, offerContext) > 0 &&
       isItemAvailableForRegion(item, offerContext)
   );
 }
 
 // Starter equipment comes from content data so new units can be seeded without hardcoding
 // their first loadout in profile logic.
-export function getStarterEquipmentIdsForUnit(unitDefinitionId, faction) {
+export function getStarterEquipmentIdsForUnit(unitId, faction) {
   const source =
     faction === "enemy" ? enemyStarterEquipmentByUnitId : playerStarterEquipmentByUnitId;
-  return [...(source[unitDefinitionId] ?? [])];
+  return [...(source[unitId] ?? [])];
 }
 
 export function getEquipmentEntries(loadout) {
@@ -198,8 +202,11 @@ export function getCombatStyleFromEquipment(definition, loadout) {
 function createEmptyCombatEffectTotals() {
   return {
     attackSplashRadius: 0,
+    linePierceTargets: 0,
     maxAttackTargets: 1,
     onHitStatuses: [],
+    repeatAttackCount: 1,
+    repeatAttackHitChance: 1,
     allyAttackIntervalAuras: [],
     proximityDamageAuras: []
   };
@@ -279,6 +286,32 @@ function applyModifierBundleToTotals(totals, bundle = {}, multiplier = 1) {
     );
   }
 
+  const linePierceTargets = Math.max(0, Number(bundle.combatEffects?.linePierceTargets) || 0);
+  if (linePierceTargets > 0) {
+    totals.combatEffects.linePierceTargets = Math.max(
+      totals.combatEffects.linePierceTargets,
+      Math.max(0, Math.round(linePierceTargets * multiplier))
+    );
+    totals.combatEffects.maxAttackTargets = Math.max(
+      totals.combatEffects.maxAttackTargets,
+      1 + totals.combatEffects.linePierceTargets
+    );
+  }
+
+  const repeatAttack = bundle.combatEffects?.repeatAttack ?? null;
+  if (repeatAttack) {
+    const repeatAttackCount = Math.max(1, Number(repeatAttack.count) || 1);
+    const extraRepeatCount = Math.max(0, repeatAttackCount - 1);
+    totals.combatEffects.repeatAttackCount = Math.max(
+      totals.combatEffects.repeatAttackCount,
+      1 + Math.max(0, Math.round(extraRepeatCount * multiplier))
+    );
+    totals.combatEffects.repeatAttackHitChance = Math.max(
+      totals.combatEffects.repeatAttackHitChance >= 1 ? 0 : totals.combatEffects.repeatAttackHitChance,
+      Math.max(0, Math.min(1, scaleNumber(repeatAttack.hitChance, multiplier)))
+    );
+  }
+
   for (const statusEffect of bundle.combatEffects?.onHitStatuses ?? []) {
     const normalizedStatus = normalizeStatusPayload({
       ...statusEffect,
@@ -345,12 +378,17 @@ export function getEquipmentModifierTotals(loadout, context = {}) {
       attackInterval: 0,
       attackRange: 0,
       cooldown: 0,
+      criticalChance: 0,
+      criticalDamageMultiplier: 0,
+      damageVariance: 0,
       dodgeChance: 0,
+      killRewardBonus: 0,
       maxHp: 0,
       moveSpeed: 0,
       piercingDamage: 0,
       stunChance: 0,
-      stunDurationSeconds: 0
+      stunDurationSeconds: 0,
+      stunImmunity: 0
     },
     weapon: null,
     combatEffects: createEmptyCombatEffectTotals()
@@ -414,9 +452,21 @@ function appendBundleDescriptionLines(lines, bundle = {}, prefix = "") {
   pushModifierLine(lines, `${labelPrefix}Cooldown`, stats.cooldown, "s");
   pushModifierLine(lines, `${labelPrefix}Max HP`, stats.maxHp);
   pushModifierLine(lines, `${labelPrefix}Range`, stats.attackRange);
+  pushModifierLine(lines, `${labelPrefix}Crit Chance`, Math.round((stats.criticalChance ?? 0) * 100), "%");
+  pushModifierLine(
+    lines,
+    `${labelPrefix}Crit Damage`,
+    Math.round((stats.criticalDamageMultiplier ?? 0) * 100),
+    "%"
+  );
+  pushModifierLine(lines, `${labelPrefix}Kill Reward`, stats.killRewardBonus);
+  pushModifierLine(lines, `${labelPrefix}Damage Variance`, stats.damageVariance);
   pushModifierLine(lines, `${labelPrefix}Piercing`, stats.piercingDamage);
   pushModifierLine(lines, `${labelPrefix}Dodge`, Math.round((stats.dodgeChance ?? 0) * 100), "%");
   pushModifierLine(lines, `${labelPrefix}Stun`, Math.round((stats.stunChance ?? 0) * 100), "%");
+  if ((stats.stunImmunity ?? 0) > 0) {
+    lines.push(`${labelPrefix}Stun Immunity`);
+  }
 
   for (const [attributeKey, value] of Object.entries(attributes)) {
     if (!value) {
@@ -430,6 +480,20 @@ function appendBundleDescriptionLines(lines, bundle = {}, prefix = "") {
   if ((attackSplash?.maxTargets ?? 1) > 1) {
     lines.push(
       `${labelPrefix}Hits up to ${Math.max(1, Number(attackSplash.maxTargets) || 1)} targets`
+    );
+  }
+
+  const linePierceTargets = Math.max(0, Number(bundle.combatEffects?.linePierceTargets) || 0);
+  if (linePierceTargets > 0) {
+    lines.push(
+      `${labelPrefix}Pierces through ${linePierceTargets} extra target${linePierceTargets === 1 ? "" : "s"}`
+    );
+  }
+
+  const repeatAttack = bundle.combatEffects?.repeatAttack ?? null;
+  if ((repeatAttack?.count ?? 1) > 1) {
+    lines.push(
+      `${labelPrefix}${repeatAttack.count} hit rolls per attack at ${Math.round((repeatAttack.hitChance ?? 1) * 100)}% accuracy each`
     );
   }
 

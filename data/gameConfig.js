@@ -15,6 +15,14 @@ export const battleBalance = {
   resourceTickStageStep: 2,
   startingSkillCooldownRatio: 1,
   offhandWeaponEffectivenessMultiplier: 0.5,
+  baseDamageVariance: 2,
+  damageVarianceFromAttackRatio: 0.12,
+  damageVariancePerPowerStat: 0.18,
+  damageStabilityPerPrecisionStat: 0.08,
+  baseCriticalChance: 0.04,
+  criticalChancePerPrecisionStat: 0.008,
+  baseCriticalDamageMultiplier: 1.5,
+  criticalDamagePerPowerStat: 0.01,
   unitKillRewardEquipmentValueDivisor: 24,
   unitKillRewardPerRank: 0.75,
   aiDecisionIntervalMs: 900,
@@ -56,9 +64,12 @@ export const campUpgradeBalance = {
 export const economyBalance = {
   itemSellPriceFactor: 0.6,
   victoryGold: {
-    baseMissionGold: 10,
-    missionGoldPerStage: 5,
-    killGoldDivisor: 1,
+    baseMissionGold: 8,
+    missionGoldPerStage: 4,
+    speedBonusFloorSeconds: 35,
+    speedBonusCeilingSeconds: 150,
+    speedGoldBase: 6,
+    speedGoldPerStage: 2,
     sparedResourceGoldDivisor: 10,
     rareKillGoldChance: 0.05,
     rareKillGoldAmount: 5
@@ -107,10 +118,10 @@ export const campaignBalance = {
   regionCompletionReward: {
     goldBase: 24,
     goldPerRegion: 12,
-    playerRunXpBase: 1,
-    playerRunXpPerRegion: 1,
+    playerRunXpBase: 3,
+    playerRunXpPerRegion: 0,
     unitSlotXpBase: 2,
-    unitSlotXpPerRegion: 1,
+    unitSlotXpPerRegion: 0,
     healCampToFull: true
   }
 };
@@ -129,11 +140,11 @@ export const battleReportBalance = {
 // impossible information or snowball infinitely across the whole run.
 export const enemyRegionalBalance = {
   stateVersion: 1,
-  startingGoldBase: 22,
-  startingGoldPerRegion: 18,
-  startingGoldPerPlayerLevel: 6,
-  startingGoldPerUnlockedUnitSlot: 10,
-  startingGoldPerUnlockedSkillSlot: 8,
+  startingGoldBase: 8,
+  startingGoldPerRegion: 10,
+  startingGoldPerPlayerLevel: 3,
+  startingGoldPerUnlockedUnitSlot: 4,
+  startingGoldPerUnlockedSkillSlot: 3,
   rewardDraftBase: 1,
   rewardDraftPerRegion: 1,
   rewardDraftPerThreePlayerLevels: 1,
@@ -165,8 +176,8 @@ export const enemyAiBalance = {
   analysisSimulationTimeLimitSeconds: 180,
   earlyEconomyStage: 2,
   lateEconomyStage: 4,
-  campActionThreshold: 1.5,
-  maxCampActionsPerBattle: 4,
+  campActionThreshold: 2.4,
+  maxCampActionsPerBattle: 2,
   repairUrgentHealthRatio: 0.45,
   repairCriticalHealthRatio: 0.2
 };
@@ -176,4 +187,14 @@ export const aiHarnessBalance = {
   defaultBatchCountPerMatchup: 30,
   defaultScenarioSeedOffset: 100000,
   defaultReportOutputPath: "reports/ai-sim-report.json"
+};
+
+export const campaignHarnessBalance = {
+  defaultSeed: 1337,
+  defaultSimulationCount: 20,
+  defaultReportOutputPath: "reports/campaign-sim-report.json",
+  maxBattlesPerRun: 24,
+  maxNodeActionsPerRun: 80,
+  maxMarketBuysPerVisit: 2,
+  maxCampActionsPerVisit: 2
 };

@@ -141,7 +141,7 @@ Esta guia asume que no conoces el codebase.
 Estos cambios normalmente no requieren tocar logica:
 
 - cambiar costo, HP, damage, cooldown o range de una base/unidad
-- cambiar `offerChance` o `marketPrice` de un item
+- cambiar `offerChancesByRegion` o `marketPrice` de un arma
 - cambiar `aiTags`
 - cambiar copy, labels o descripciones
 - cambiar costos de upgrades
@@ -229,16 +229,26 @@ Cuando pase eso, normalmente debes tocar:
 - `attackInterval`
 - `color`
 
+Nota:
+
+- `attackDamage` es el valor central de poder de golpe
+- el dano real en batalla ahora se resuelve como un rango derivado `min-max`
+- ese rango y los criticos dependen de stats, equipo y efectos temporales
+- no hace falta authorar `attackDamageMin` o `attackDamageMax` en la base normal: eso lo deriva runtime
+
 ### Campos Opcionales
 
 - `aiTags`
 - `defaultBuildRole`
 
+Tambien:
+
+- si estas trayendo armas desde una hoja de balance como [weaponSheet.xlsx](/c:/Users/Administrator/Desktop/DevProjects/theLongMarchCodex/docs/weaponSheet.xlsx), traduce esa hoja al bloque `weaponRows` de `data/itemDefinitions.js`; el runtime no lee el Excel directamente
+
 ### Quien Lee Estos Datos
 
 - `src/appProfile.js`
   - para asignar bases del jugador a slots
-  - para migrar ids viejos del jugador
 - `src/game/scene/BattleScene.js`
   - para bootear el roster de batalla
 - `src/enemyAi.js`
@@ -311,13 +321,10 @@ Ademas, el slot nuevo ya no entra siempre en Rank 1: ahora se pone al dia con el
 ### Si Quieres Quitar Una Base
 
 1. Quitala de `data/unitDefinitions.js`.
-2. Revisa saves existentes:
-   - `src/appProfile.js` puede necesitar migracion o fallback.
-   - si estas quitando una base vieja del jugador, revisa tambien `migrateLegacyPlayerUnitBaseId`.
-3. Revisa starter gear:
+2. Revisa starter gear:
    - `playerStarterEquipmentByUnitId`
    - `enemyStarterEquipmentByUnitId`
-4. Revisa tests/manual QA de spawns y unlocks.
+3. Revisa persistencia actual y tests/manual QA de spawns y unlocks.
 
 ### Verificacion Manual
 
@@ -391,7 +398,7 @@ El slot define la progresion persistente.
 - cooldown inicial de skills al empezar la batalla
 - reward de supply por kill segun gear y rank
 - oro por victoria
-- oro por kills
+- bonus de oro por velocidad de victoria
 - reward fallback de level up
 - XP de rank
 - cantidad de choices
@@ -409,7 +416,10 @@ export const economyBalance = {
   victoryGold: {
     baseMissionGold: 4,
     missionGoldPerStage: 2,
-    killGoldDivisor: 2,
+    speedBonusFloorSeconds: 35,
+    speedBonusCeilingSeconds: 150,
+    speedGoldBase: 6,
+    speedGoldPerStage: 2,
     sparedResourceGoldDivisor: 25,
     rareKillGoldChance: 0.05,
     rareKillGoldAmount: 1
@@ -426,6 +436,12 @@ Nota practica:
 - el market ya no se rellena solo por comprar o por ganar una batalla
 - el stock se rerrollea al entrar a cada visita de market
 - el income de batalla ahora puede escalar por progreso del campaign
+- el oro de victoria ahora sale de:
+  - oro base por stage
+  - bonus por ganar rapido
+  - spared resources
+  - rare bounty gold
+- matar unidades ya no agrega oro directo por cantidad de kills
 
 ## Cambiar Equipamiento Inicial Del Jugador Y Del Enemigo
 
@@ -484,147 +500,178 @@ No olvides agregar su starter gear aca. Si no lo haces:
 
 - `data/itemDefinitions.js`
 
-### Campos Obligatorios Minimos
+### Regla Importante Del Modelo Actual
 
-- `id`
+- El pool vivo de items ahora es deliberadamente acotado: `weapons + offhand shields + chest armor + arms gear + leg armor + head armor`.
+- `data/itemDefinitions.js` ya no mezcla armaduras, escudos, amuletos y capas de compatibilidad viejas.
+- La fuente de verdad actual son las familias de rows vivas:
+  - `weaponRows`
+  - `shieldRows`
+  - `chestArmorRows`
+  - `armsArmorRows`
+  - `legArmorRows`
+  - `headArmorRows`
+- De cada row el runtime deriva automaticamente:
+  - `id`
+  - `name`
+  - `iconLabel`
+  - `description`
+  - `aiTags`
+  - `offerChancesByRegion`
+  - `inRewardPool`
+  - `allowedSlots` cuando corresponde
+  - `combatEffects`
+
+### Campos Del Row De Arma
+
 - `name`
-- `iconLabel`
-- `slot`
-- `marketPrice`
-- `inRewardPool`
-- `description`
-- `attributeModifiers`
-- `statModifiers`
-
-### Campos Opcionales Importantes
-
-- `iconFile`
-- `aiTags`
-- `offerChance`
-- `availableFromRegionIndex`
-- `availableUntilRegionIndex`
-- `allowedRegionDefinitionIds`
-- `allowedSlots`
-- `handedness`
 - `weaponStyle`
-- `baseAttackRange`
-- `conditionalModifiers`
-- `combatEffects`
+- `attackDamage`
+- `piercingDamage`
+- `attackInterval`
+- `handedness`
+- `offhandAllowed`
+- `attackRange`
+- `poisonChance`
+- `stunChance`
+- `bleedingChance`
+- `rewardWhenHolderKilled`
+- `costPenalty`
+- `cooldownPenalty`
+- `speedPenalty`
+- `marketPrice`
+- `specialEffect`
+- `chanceOfferInRegion1`
+- `chanceOfferInRegion2`
+- `chanceOfferInRegion3`
+- `chanceOfferInRegion4`
 
-Reglas practicas del sistema actual:
+### Reglas Practicas Del Sistema Actual
 
-- si un arma puede ir en `weapon` y `offhand`, decláralo en `allowedSlots`
+- si un arma puede ir en `weapon` y `offhand`, define `offhandAllowed: true`
+- el runtime generara `allowedSlots`
 - si un arma se equipa en `offhand`, sus modificadores y efectos se aplican al `50%`
-- si el arma es `two-handed`, bloqueará `offhand`
+- si el arma es `two-handed`, bloqueara `offhand`
+- si las cuatro chances por region son `0`, el arma queda fuera del reward pool y suele usarse como starter gear
+- las chances reales de market/reward ya no salen de un `offerChance` unico sino de `offerChancesByRegion`
+- `offerChancesByRegion` funciona como porcentaje real tirado una sola vez por cada reward set o market set; `0` bloquea totalmente ese item en esa region, `1` es verdaderamente raro, y valores altos hacen que el item aparezca mucho mas seguido
+- si la tirada real no llena todos los slots disponibles, el runtime rellena los huecos con las mejores chances restantes para evitar mercados o rewards vacias
+- cuando varios items empatan en la misma chance efectiva, el fallback desempata con una tirada minima para que "comun" no signifique siempre el mismo item por orden de archivo
+- authoring recomendado:
+  - `0` = bloqueado en esa region
+  - `1-2` = extremadamente raro
+  - `3-5` = raro
+  - `6-10` = poco comun
+  - `12-18` = comun
+- si un item se siente demasiado temprano, no basta con "ponerle poco"; para bloquearlo de verdad en early game hay que dejar la chance de esa region en `0`
 
 ### Quien Lee Estos Datos
 
 - `src/equipment.js`
-  - validacion, equipamiento, summary, modifiers
+  - validacion, equipamiento, summary y modifiers
 - `src/appProfile.js`
-  - reward pool, market, inventario, starter gear
-  - aplica la penalizacion de aparicion para items ya poseidos y respeta bloqueos por region
+  - reward pool, market, inventario y starter gear
+  - aplica la penalizacion de aparicion para armas ya poseidas y respeta las chances por region
 - `src/contentVisuals.js`
   - iconos
 - `src/enemyAi.js`
   - valoracion de gear
+  - picks de gear, skills y upgrades con randomness minima dentro de una banda de score alta para evitar personalidad totalmente determinista
 
-### Nuevos Campos Utiles Para Items Complejos
+### Efectos Especiales Soportados Hoy
 
-- `conditionalModifiers`
-  - sirve para items que solo mejoran builds melee o solo ranged
-  - cada entrada puede tener:
-    - `combatStyle`
-    - `attributeModifiers`
-    - `statModifiers`
-    - `combatEffects`
-- `combatEffects`
-  - sirve para efectos de combate no cubiertos por `statModifiers`
-  - hoy soporta:
-    - `onHitStatuses`
-    - `attackSplash`
-    - `allyAttackIntervalAuras`
-    - `proximityDamageAuras`
-
-### Ejemplo: item condicional por estilo de combate
-
-```js
-{
-  id: "hunters-guild-signet",
-  name: "Hunter's Guild Signet",
-  iconLabel: "HG",
-  slot: "amulet",
-  aiTags: ["ranged", "tempo", "poke"],
-  marketPrice: 20,
-  inRewardPool: true,
-  offerChance: 34,
-  description: "A signet prized by hunters that sharpens ranged tempo and reach.",
-  attributeModifiers: {},
-  statModifiers: {},
-  conditionalModifiers: [
-    {
-      combatStyle: "ranged",
-      statModifiers: {
-        attackRange: 20,
-        attackInterval: -0.12
-      }
-    }
-  ]
-}
-```
+- `onHitStatuses`
+  - hoy el pipeline puede authorar:
+    - `bleed`
+    - `poison`
+- `attackSplash`
+  - para golpes o disparos que pegan a varios objetivos
+- `linePierceTargets`
+  - para disparos que atraviesan al primer objetivo
+- `repeatAttack`
+  - para armas que hacen varios rolls de impacto por ataque
 
 ### Ejemplo: item con efectos de combate authored
 
 ```js
 {
-  id: "war-hammer",
-  name: "War Hammer",
-  iconLabel: "WM",
-  slot: "weapon",
-  aiTags: ["offense", "burst", "antiArmor", "control", "frontline"],
-  marketPrice: 42,
-  inRewardPool: true,
-  offerChance: 20,
-  handedness: "two-handed",
+  name: "war hammer",
   weaponStyle: "melee",
-  baseAttackRange: 26,
-  description: "A crushing two-handed hammer that catches clustered enemies in the same swing.",
-  attributeModifiers: {},
-  statModifiers: {
-    attackDamage: 10,
-    attackInterval: 0.6,
-    piercingDamage: 6,
-    stunChance: 0.14,
-    stunDurationSeconds: 1.25
-  },
-  combatEffects: {
-    attackSplash: {
-      radius: 34,
-      maxTargets: 3
-    }
-  }
+  attackDamage: "18 - 25",
+  piercingDamage: 16,
+  attackInterval: 2.5,
+  handedness: "two-handed",
+  offhandAllowed: false,
+  attackRange: 25,
+  poisonChance: 0,
+  stunChance: 20,
+  bleedingChance: 0,
+  rewardWhenHolderKilled: 5,
+  costPenalty: 10,
+  cooldownPenalty: 5,
+  speedPenalty: 20,
+  marketPrice: 120,
+  specialEffect: "splash damage",
+  chanceOfferInRegion1: 1,
+  chanceOfferInRegion2: 5,
+  chanceOfferInRegion3: 10,
+  chanceOfferInRegion4: 12
 }
 ```
 
-### Ejemplo: item no-arma
+### Ejemplo: arma con line pierce
 
 ```js
 {
-  id: "barbute",
-  name: "Barbute",
-  iconLabel: "BB",
-  slot: "head",
-  aiTags: ["defense", "frontline"],
-  marketPrice: 18,
-  inRewardPool: true,
-  offerChance: 45,
-  description: "A solid helm that favors protection over comfort.",
-  attributeModifiers: {},
-  statModifiers: {
-    cost: 4,
-    armor: 4,
-    moveSpeed: -2
-  }
+  name: "heavy crossbow",
+  weaponStyle: "ranged",
+  attackDamage: "18 - 22",
+  piercingDamage: 18,
+  attackInterval: 2.3,
+  handedness: "two-handed",
+  offhandAllowed: false,
+  attackRange: 190,
+  poisonChance: 0,
+  stunChance: 0,
+  bleedingChance: 0,
+  rewardWhenHolderKilled: 5,
+  costPenalty: 8,
+  cooldownPenalty: 6,
+  speedPenalty: 10,
+  marketPrice: 100,
+  specialEffect: "pierces the first enemy",
+  chanceOfferInRegion1: 5,
+  chanceOfferInRegion2: 10,
+  chanceOfferInRegion3: 25,
+  chanceOfferInRegion4: 28
+}
+```
+
+### Ejemplo: arma con multi-roll por ataque
+
+```js
+{
+  name: "flail",
+  weaponStyle: "melee",
+  attackDamage: "6 - 14",
+  piercingDamage: 4,
+  attackInterval: 1.5,
+  handedness: "one-handed",
+  offhandAllowed: false,
+  attackRange: 25,
+  poisonChance: 0,
+  stunChance: 5,
+  bleedingChance: 0,
+  rewardWhenHolderKilled: 1,
+  costPenalty: 3,
+  cooldownPenalty: 1.5,
+  speedPenalty: 8,
+  marketPrice: 40,
+  specialEffect: "3 hits per attack, 50% chance to miss each hit",
+  chanceOfferInRegion1: 20,
+  chanceOfferInRegion2: 40,
+  chanceOfferInRegion3: 40,
+  chanceOfferInRegion4: 40
 }
 ```
 
@@ -632,35 +679,51 @@ Reglas practicas del sistema actual:
 
 ```js
 {
-  id: "shortbow",
-  name: "Shortbow",
-  iconLabel: "SB",
-  slot: "weapon",
-  aiTags: ["ranged", "tempo", "mobility"],
-  marketPrice: 18,
-  inRewardPool: true,
-  offerChance: 48,
-  handedness: "two-handed",
+  name: "shortbow",
   weaponStyle: "ranged",
-  baseAttackRange: 90,
-  description: "A quicker bow with lighter shots and shorter reach.",
-  attributeModifiers: {},
-  statModifiers: {
-    attackDamage: 1,
-    attackInterval: -0.12,
-    attackRange: -24
-  }
+  attackDamage: "6 - 8",
+  piercingDamage: 4,
+  attackInterval: 1.2,
+  handedness: "two-handed",
+  offhandAllowed: false,
+  attackRange: 140,
+  poisonChance: 0,
+  stunChance: 0,
+  bleedingChance: 0,
+  rewardWhenHolderKilled: 1,
+  costPenalty: 3,
+  cooldownPenalty: 2,
+  speedPenalty: 5,
+  marketPrice: 45,
+  specialEffect: "",
+  chanceOfferInRegion1: 30,
+  chanceOfferInRegion2: 40,
+  chanceOfferInRegion3: 40,
+  chanceOfferInRegion4: 40
 }
 ```
+
+### Si Quieres Reintroducir Gear No-Weapon
+
+Hoy no alcanza con agregar un row cualquiera.
+
+Tendrias que extender deliberadamente:
+
+- el modelo actual de `data/itemDefinitions.js`
+- la documentacion del pool
+- las pruebas manuales
+- cualquier logica que hoy asume mal la composicion real del reward pool vivo
+
+No conviene meter de nuevo armaduras o amuletos sueltos "como antes" sin redisenar el pipeline.
 
 ### Si Quitas Un Item
 
 Revisa:
 
-- inventario persistido
-- loadouts equipados
 - starter equipment
-- eventos o rewards que lo referencien
+- rewards pendientes
+- market offers pendientes
+- loadouts equipados
 
 ### Si Agregas Una Stat Nueva
 
@@ -1163,8 +1226,8 @@ Consecuencia:
 ### 4. Quitar contenido sin pensar en saves
 
 Consecuencia:
-- ids viejos persistidos
-- loadouts o choices invalidos
+- slots persistidos en la run actual pueden quedar con referencias invalidas
+- loadouts o choices pueden romperse al cargar la partida activa
 
 ### 5. Duplicar numeros en controller/runtime
 
@@ -1188,7 +1251,8 @@ Consecuencia:
 
 1. Corre `npm run build`.
 2. Corre `npm run ai:sim` si tocaste AI, contenido que usa AI o campaign pacing.
-3. Revisa `TESTING.md` y ejecuta al menos la seccion relevante.
+3. Corre `npm run campaign:sim` si tocaste economia de campaña, rewards, offers, market, eventos, engineers o progresion multi-nodo.
+4. Revisa `TESTING.md` y ejecuta al menos la seccion relevante.
 
 ### Si Tocaste Unidades
 
@@ -1251,3 +1315,4 @@ Regla de documentacion recomendada:
 - `campaign node`: punto elegible de la ruta
 - `special node`: nodo no-battle dentro de la region
 - `starter gear`: equipamiento inicial sembrado al crear o reparar un slot
+

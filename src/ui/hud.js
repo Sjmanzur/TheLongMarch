@@ -25,6 +25,18 @@ function formatRole(definition) {
   return definition.attackRange >= 80 ? "Ranged" : "Melee";
 }
 
+function formatDamageRange(definition) {
+  if (!definition) {
+    return "0";
+  }
+
+  const minimumDamage = Math.max(0, Number(definition.attackDamageMin ?? definition.attackDamage) || 0);
+  const maximumDamage = Math.max(minimumDamage, Number(definition.attackDamageMax ?? definition.attackDamage) || 0);
+  return minimumDamage === maximumDamage
+    ? formatNumber(minimumDamage)
+    : `${formatNumber(minimumDamage)}-${formatNumber(maximumDamage)}`;
+}
+
 function formatPassiveLine(passives = []) {
   if (!passives.length) {
     return "Passives: none";
@@ -129,7 +141,7 @@ function unitDetailMarkup(slot) {
     ${buildDetailGrid([
       { label: "Role", value: formatRole(definition) },
       { label: "HP", value: formatNumber(definition.maxHp) },
-      { label: "Damage", value: formatNumber(definition.attackDamage) },
+      { label: "Damage", value: formatDamageRange(definition) },
       { label: "Move", value: formatNumber(definition.moveSpeed) },
       { label: "Attack", value: `${formatNumber(definition.attackInterval, 2)}s` },
       { label: "Unit CD", value: `${formatNumber(definition.cooldown, 1)}s` }
@@ -139,6 +151,8 @@ function unitDetailMarkup(slot) {
       { label: "Range", value: formatNumber(definition.attackRange) },
       { label: "Armor", value: formatNumber(definition.armor ?? 0) },
       { label: "Pierce", value: formatNumber(definition.piercingDamage ?? 0) },
+      { label: "Crit", value: formatPercent(definition.criticalChance ?? 0) },
+      { label: "Crit Dmg", value: `x${formatNumber(definition.criticalDamageMultiplier ?? 1, 2)}` },
       { label: "Dodge", value: formatPercent(definition.dodgeChance ?? 0) },
       { label: "Stun", value: formatPercent(definition.stunChance ?? 0) },
       { label: "Targets", value: formatNumber(definition.maxAttackTargets ?? 1) }
@@ -333,7 +347,7 @@ function renderEnemyUnitCards(target, definitions, cooldowns = {}) {
       <div class="debug-stat-grid">
         ${createDebugMetaPills([
           { label: "HP", value: formatNumber(definition.maxHp) },
-          { label: "Damage", value: formatNumber(definition.attackDamage) },
+          { label: "Damage", value: formatDamageRange(definition) },
           { label: "Range", value: formatNumber(definition.attackRange) },
           { label: "Atk", value: `${formatNumber(definition.attackInterval, 2)}s` },
           { label: "Move", value: formatNumber(definition.moveSpeed) },
@@ -341,6 +355,8 @@ function renderEnemyUnitCards(target, definitions, cooldowns = {}) {
           { label: "Cost", value: formatNumber(definition.cost) },
           { label: "Armor", value: formatNumber(definition.armor ?? 0) },
           { label: "Pierce", value: formatNumber(definition.piercingDamage ?? 0) },
+          { label: "Crit", value: formatPercent(definition.criticalChance ?? 0) },
+          { label: "Crit Dmg", value: `x${formatNumber(definition.criticalDamageMultiplier ?? 1, 2)}` },
           { label: "Dodge", value: formatPercent(definition.dodgeChance ?? 0) },
           { label: "Stun", value: formatPercent(definition.stunChance ?? 0) },
           { label: "Targets", value: formatNumber(definition.maxAttackTargets ?? 1) },

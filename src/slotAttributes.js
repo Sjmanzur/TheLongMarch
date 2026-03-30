@@ -104,7 +104,22 @@ function deriveBuildAiTags(
     tags.add("control");
   }
 
+  if ((derivedStats.stunImmune ?? false) === true) {
+    tags.add("antiControl");
+    tags.add("defense");
+  }
+
   if ((derivedStats.maxAttackTargets ?? 1) > 1) {
+    tags.add("burst");
+    tags.add("offense");
+  }
+
+  if ((derivedStats.repeatAttackCount ?? 1) > 1 || (derivedStats.linePierceTargets ?? 0) > 0) {
+    tags.add("burst");
+    tags.add("offense");
+  }
+
+  if ((derivedStats.criticalChance ?? 0) >= 0.12) {
     tags.add("burst");
     tags.add("offense");
   }
@@ -212,11 +227,16 @@ function computeDerivedKillReward(definition, slot, equipmentDefinitions = []) {
     (sum, itemDefinition) => sum + getItemMarketPrice(itemDefinition),
     0
   );
+  const killRewardBonus = equipmentDefinitions.reduce(
+    (sum, itemDefinition) => sum + Math.max(0, Number(itemDefinition?.statModifiers?.killRewardBonus) || 0),
+    0
+  );
 
   return Math.max(
     1,
     Math.round(
       baseReward +
+        killRewardBonus +
         equipmentValue /
           Math.max(1, Number(battleBalance.unitKillRewardEquipmentValueDivisor) || 1) +
         (slotRank - 1) * Math.max(0, Number(battleBalance.unitKillRewardPerRank) || 0)
@@ -236,12 +256,9 @@ export function deriveUnitDefinition(definition, slot) {
   effectiveAttributes.dexterity += equipmentTotals.attributeModifiers.dexterity ?? 0;
   effectiveAttributes.vitality += equipmentTotals.attributeModifiers.vitality ?? 0;
   const isRanged = combatStyle === "ranged";
-  const baseAttackRange =
-    equipmentTotals.weapon?.weaponStyle === "ranged"
-      ? Math.max(definition.attackRange, equipmentTotals.weapon.baseAttackRange ?? 90)
-      : equipmentTotals.weapon?.weaponStyle === "melee"
-        ? Math.min(definition.attackRange, equipmentTotals.weapon.baseAttackRange ?? 24)
-        : definition.attackRange;
+  const baseAttackRange = equipmentTotals.weapon?.weaponStyle
+    ? Math.max(18, equipmentTotals.weapon.baseAttackRange ?? definition.attackRange)
+    : definition.attackRange;
   const passiveDefinitions = getResolvedUnitPassives(slot, definition);
   const statusSummary = summarizeOnHitStatuses(equipmentTotals.combatEffects.onHitStatuses);
   const allyAttackIntervalAuraBonus = equipmentTotals.combatEffects.allyAttackIntervalAuras.reduce(
@@ -262,16 +279,53 @@ export function deriveUnitDefinition(definition, slot) {
   const passiveDodgeChance = passiveDefinitions
     .filter((passive) => passive.type === "nimble-footwork")
     .reduce((sum, passive) => sum + (passive.chance ?? 0), 0);
+  const powerStat = isRanged ? effectiveAttributes.dexterity : effectiveAttributes.strength;
+  const precisionStat = isRanged ? effectiveAttributes.dexterity : effectiveAttributes.agility;
   const attackDamageBonus = isRanged ? effectiveAttributes.dexterity * 2 : effectiveAttributes.strength * 2;
   const attackRangeBonus = isRanged ? effectiveAttributes.dexterity * 8 : 0;
   const moveSpeedBonus = effectiveAttributes.agility * 4;
   const maxHpBonus = effectiveAttributes.vitality * 10;
+  const attackDamage =
+    definition.attackDamage + attackDamageBonus + (equipmentTotals.statModifiers.attackDamage ?? 0);
   const attackInterval = Math.max(
     0.35,
     definition.attackInterval - effectiveAttributes.agility * 0.04 + (equipmentTotals.statModifiers.attackInterval ?? 0)
   );
+  const damageVariance = Math.max(
+    1,
+    Math.round(
+      Math.max(0, Number(battleBalance.baseDamageVariance) || 0) +
+        attackDamage * Math.max(0, Number(battleBalance.damageVarianceFromAttackRatio) || 0) +
+        powerStat * Math.max(0, Number(battleBalance.damageVariancePerPowerStat) || 0) +
+        (equipmentTotals.statModifiers.damageVariance ?? 0)
+    )
+  );
+  const damageStability = Math.max(
+    0,
+    precisionStat * Math.max(0, Number(battleBalance.damageStabilityPerPrecisionStat) || 0)
+  );
+  const attackDamageMin = Math.max(
+    1,
+    Math.round(attackDamage - Math.max(1, damageVariance - damageStability))
+  );
+  const attackDamageMax = Math.max(attackDamageMin, Math.round(attackDamage + damageVariance));
   const armor = Math.max(0, equipmentTotals.statModifiers.armor ?? 0);
   const piercingDamage = Math.max(0, equipmentTotals.statModifiers.piercingDamage ?? 0);
+  const criticalChance = Math.min(
+    0.75,
+    Math.max(
+      0,
+      (Number(battleBalance.baseCriticalChance) || 0) +
+        precisionStat * Math.max(0, Number(battleBalance.criticalChancePerPrecisionStat) || 0) +
+        (equipmentTotals.statModifiers.criticalChance ?? 0)
+    )
+  );
+  const criticalDamageMultiplier = Math.max(
+    1.25,
+    (Number(battleBalance.baseCriticalDamageMultiplier) || 1.5) +
+      powerStat * Math.max(0, Number(battleBalance.criticalDamagePerPowerStat) || 0) +
+      (equipmentTotals.statModifiers.criticalDamageMultiplier ?? 0)
+  );
   const dodgeChance = Math.min(
     0.85,
     Math.max(0, (equipmentTotals.statModifiers.dodgeChance ?? 0) + passiveDodgeChance)
@@ -285,11 +339,14 @@ export function deriveUnitDefinition(definition, slot) {
     passiveStunDuration,
     stunChance > 0 ? 1 : 0
   );
+  const stunImmune = (equipmentTotals.statModifiers.stunImmunity ?? 0) > 0;
   const derivedDefinition = {
     ...definition,
     baseDefinitionId: definition.id,
     combatStyle,
-    attackDamage: definition.attackDamage + attackDamageBonus + (equipmentTotals.statModifiers.attackDamage ?? 0),
+    attackDamage,
+    attackDamageMin,
+    attackDamageMax,
     attackInterval: Number(attackInterval.toFixed(2)),
     attackRange: Math.max(
       isRanged ? 80 : 18,
@@ -300,6 +357,9 @@ export function deriveUnitDefinition(definition, slot) {
       Math.max(0.2, definition.cooldown + (equipmentTotals.statModifiers.cooldown ?? 0)).toFixed(2)
     ),
     cost: Math.max(1, definition.cost + (equipmentTotals.statModifiers.cost ?? 0)),
+    criticalChance: Number(criticalChance.toFixed(3)),
+    criticalDamageMultiplier: Number(criticalDamageMultiplier.toFixed(2)),
+    damageVariance,
     dodgeChance,
     effectiveAttributes,
     equipmentDefinitions: getEquipmentEntries(slot?.equipment),
@@ -307,18 +367,22 @@ export function deriveUnitDefinition(definition, slot) {
     level: Math.max(1, Number(slot?.level) || 1),
     maxHp: definition.maxHp + maxHpBonus + (equipmentTotals.statModifiers.maxHp ?? 0),
     maxAttackTargets: Math.max(1, equipmentTotals.combatEffects.maxAttackTargets ?? 1),
+    linePierceTargets: Math.max(0, equipmentTotals.combatEffects.linePierceTargets ?? 0),
     moveSpeed: Math.max(8, definition.moveSpeed + moveSpeedBonus + (equipmentTotals.statModifiers.moveSpeed ?? 0)),
     onHitStatuses: equipmentTotals.combatEffects.onHitStatuses.map((statusEffect) => ({ ...statusEffect })),
     passiveDefinitions,
     piercingDamage,
     proximityDamageAuras: equipmentTotals.combatEffects.proximityDamageAuras.map((aura) => ({ ...aura })),
     proximityAuraDamagePerSecond: Number(proximityAuraDamagePerSecond.toFixed(2)),
+    repeatAttackCount: Math.max(1, equipmentTotals.combatEffects.repeatAttackCount ?? 1),
+    repeatAttackHitChance: Math.max(0, Math.min(1, equipmentTotals.combatEffects.repeatAttackHitChance ?? 1)),
     attackSplashRadius: Math.max(0, equipmentTotals.combatEffects.attackSplashRadius ?? 0),
     allyAttackIntervalAuras: equipmentTotals.combatEffects.allyAttackIntervalAuras.map((aura) => ({ ...aura })),
     allyAttackIntervalAuraBonus: Number(allyAttackIntervalAuraBonus.toFixed(2)),
     statusSummary,
     stunChance,
-    stunDurationSeconds
+    stunDurationSeconds,
+    stunImmune
   };
 
   derivedDefinition.reward = computeDerivedKillReward(

@@ -102,6 +102,16 @@ function formatChance(value) {
   return `${Math.round((value ?? 0) * 100)}%`;
 }
 
+function formatDamageRange(definition) {
+  if (!definition) {
+    return "0";
+  }
+
+  const minimumDamage = Math.max(0, Number(definition.attackDamageMin ?? definition.attackDamage) || 0);
+  const maximumDamage = Math.max(minimumDamage, Number(definition.attackDamageMax ?? definition.attackDamage) || 0);
+  return minimumDamage === maximumDamage ? `${minimumDamage}` : `${minimumDamage}-${maximumDamage}`;
+}
+
 function pickRandomEntry(list) {
   if (!Array.isArray(list) || !list.length) {
     return null;
@@ -124,12 +134,12 @@ function isTextInputTarget(target) {
   );
 }
 
-function getUnitDefinition(unitDefinitionId) {
-  return getPlayerUnitBaseDefinition(unitDefinitionId);
+function getUnitDefinition(unitId) {
+  return getPlayerUnitBaseDefinition(unitId);
 }
 
 function getPlayerSlotDefinitionId(slot) {
-  return slot?.unitBaseDefinitionId ?? slot?.unitDefinitionId ?? null;
+  return slot?.unitId ?? null;
 }
 
 function getSkillDefinition(skillId, skillLevels = {}) {
@@ -229,7 +239,13 @@ function buildBattleLoadout(profile) {
       regionIndex: currentRegion?.regionIndex ?? profile.campaignState?.currentRegionIndex ?? 0,
       regionName: currentRegion?.name ?? "Unknown Region",
       nodeId: activeCampaignNode?.nodeId ?? null,
-      nodeType: activeCampaignNode?.nodeType ?? "battle"
+      nodeType: activeCampaignNode?.nodeType ?? "battle",
+      commanderProfileId: profile.enemyRun?.profileId ?? null,
+      commanderName: getEnemyAiProfile(profile.enemyRun?.profileId)?.name ?? null,
+      playerRunLevel: profile.playerRun?.level ?? null,
+      enemyRunLevel: profile.enemyRun?.level ?? null,
+      playerGold: profile.gold ?? 0,
+      enemyGold: profile.enemyGold ?? 0
     },
     factionBonuses: {
       player: playerFactionBonuses,
@@ -566,7 +582,7 @@ function createVictoryGoldSummaryMarkup(summary) {
       </div>
       <div class="reward-gold-breakdown">
         <span>Stage ${summary.missionStage}: +${summary.stageGold}</span>
-        <span>Enemy Kills: +${summary.killGold}</span>
+        <span>Battle Pace${summary.battleDurationSeconds ? ` (${formatSeconds(summary.battleDurationSeconds)})` : ""}: +${summary.speedGold}</span>
         <span>Spared Supply: +${summary.thriftGold}</span>
         <span>Rare Bounty: +${summary.bountyGold}</span>
         ${
@@ -750,13 +766,15 @@ function createUnitDetailMarkup(slot, factionBonuses = null) {
   const extendedRows = [
     `<div class="unit-stat-row"><span>Max HP</span><strong>${definition.maxHp}</strong></div>`,
     `<div class="unit-stat-row"><span>Speed</span><strong>${definition.moveSpeed}</strong></div>`,
-    `<div class="unit-stat-row"><span>${definition.attackRange >= 80 ? "Ranged Damage" : "Melee Damage"}</span><strong>${definition.attackDamage}</strong></div>`,
+    `<div class="unit-stat-row"><span>${definition.attackRange >= 80 ? "Ranged Damage" : "Melee Damage"}</span><strong>${formatDamageRange(definition)}</strong></div>`,
     `<div class="unit-stat-row"><span>Attack Speed</span><strong>${formatSeconds(definition.attackInterval)}</strong></div>`,
     definition.attackRange >= 80
       ? `<div class="unit-stat-row"><span>Range</span><strong>${definition.attackRange}</strong></div>`
       : "",
     `<div class="unit-stat-row"><span>Armor</span><strong>${definition.armor ?? 0}</strong></div>`,
     `<div class="unit-stat-row"><span>Pierce</span><strong>${definition.piercingDamage ?? 0}</strong></div>`,
+    `<div class="unit-stat-row"><span>Crit Chance</span><strong>${formatPercent(definition.criticalChance ?? 0)}</strong></div>`,
+    `<div class="unit-stat-row"><span>Crit Damage</span><strong>x${Number(definition.criticalDamageMultiplier ?? 1).toFixed(2)}</strong></div>`,
     `<div class="unit-stat-row"><span>Dodge</span><strong>${formatPercent(definition.dodgeChance ?? 0)}</strong></div>`,
     `<div class="unit-stat-row"><span>Stun</span><strong>${formatPercent(definition.stunChance ?? 0)}</strong></div>`,
     (definition.maxAttackTargets ?? 1) > 1

@@ -65,7 +65,7 @@ function getEnemyBuildRoleTags(buildRole) {
 }
 
 function getEnemySlotDefinition(slot) {
-  return getEnemyUnitDefinition(slot?.unitDefinitionId ?? slot?.unitBaseDefinitionId ?? null);
+  return getEnemyUnitDefinition(slot?.unitId ?? null);
 }
 
 export function getPreferredEnemyBuildRole(definition, profileId) {
@@ -108,6 +108,59 @@ function pickHighestScore(candidates, profile, randomFn = Math.random) {
   }
 
   return best;
+}
+
+function pickCandidateFromScoreBand(candidates, profile, randomFn = Math.random, options = {}) {
+  if (!candidates.length) {
+    return {
+      chosen: null,
+      scoredCandidates: []
+    };
+  }
+
+  const scoreBandWindow = Math.max(
+    0.35,
+    Number(options.scoreBandWindow) ||
+      0.9 + (Number(profile?.riskTolerance) || 0.5) * 0.9
+  );
+  const scoredCandidates = candidates
+    .map((candidate) => ({
+      ...candidate,
+      noisyScore: addNoise(candidate.score, profile, randomFn)
+    }))
+    .sort((left, right) => right.noisyScore - left.noisyScore);
+  const bestNoisyScore = scoredCandidates[0]?.noisyScore ?? Number.NEGATIVE_INFINITY;
+  const scoreBand = scoredCandidates.filter(
+    (candidate) => candidate.noisyScore >= bestNoisyScore - scoreBandWindow
+  );
+  const scoreFloor = Math.min(...scoreBand.map((candidate) => candidate.noisyScore));
+  const weightedBand = scoreBand.map((candidate) => ({
+    candidate,
+    weight: Math.max(0.05, candidate.noisyScore - scoreFloor + 0.1)
+  }));
+  const totalWeight = weightedBand.reduce((sum, entry) => sum + entry.weight, 0);
+  if (totalWeight <= 0) {
+    return {
+      chosen: scoredCandidates[0] ?? null,
+      scoredCandidates
+    };
+  }
+
+  let threshold = randomFn() * totalWeight;
+  for (const entry of weightedBand) {
+    threshold -= entry.weight;
+    if (threshold <= 0) {
+      return {
+        chosen: entry.candidate,
+        scoredCandidates
+      };
+    }
+  }
+
+  return {
+    chosen: weightedBand[weightedBand.length - 1]?.candidate ?? scoredCandidates[0] ?? null,
+    scoredCandidates
+  };
 }
 
 function createDefinitionSummary(definitions = []) {
@@ -248,10 +301,11 @@ function scoreActiveSkillLoadout(
   } else if (definition.type === "damage-boost") {
     score += playerCampRatio <= enemyAiBalance.finishingHealthRatio ? 2.4 : 0.9;
   } else if (definition.type === "convert-enemy-units") {
-    score += (playerSummary.count ?? 0) * 1.8;
-    score += (playerSummary.rangedCount ?? 0) * 0.8;
-    score += (definition.value ?? 0) * 1.4;
-    score += playerCampRatio <= enemyAiBalance.finishingHealthRatio ? 1.8 : 0.6;
+    score += (playerSummary.count ?? 0) * 1.1;
+    score += (playerSummary.rangedCount ?? 0) * 0.55;
+    score += (definition.value ?? 0) * 0.9;
+    score += enemyCampRatio <= enemyAiBalance.baseThreatHealthRatio ? 0.8 : 0;
+    score += playerCampRatio <= enemyAiBalance.finishingHealthRatio ? 0.9 : 0.2;
   }
 
   return score;
@@ -403,7 +457,7 @@ export function chooseEnemyRunUpgradeChoice(
     };
   });
 
-  return pickHighestScore(scoredChoices, profile, randomFn)?.choice ?? choices[0] ?? null;
+  return pickCandidateFromScoreBand(scoredChoices, profile, randomFn).chosen?.choice ?? choices[0] ?? null;
 }
 
 export function chooseEnemyEquippedActiveSkill(
@@ -436,7 +490,11 @@ export function chooseEnemyEquippedActiveSkill(
     };
   });
 
-  return pickHighestScore(scoredSkills, profile, randomFn)?.skillId ?? skillDefinitions[0]?.id ?? null;
+  return (
+    pickCandidateFromScoreBand(scoredSkills, profile, randomFn).chosen?.skillId ??
+    skillDefinitions[0]?.id ??
+    null
+  );
 }
 
 function getAttributeWeights(definition, profile, planningContext = {}, buildRole = null) {
@@ -618,7 +676,7 @@ export function chooseEnemyUnitPassiveChoice(
     };
   });
 
-  return pickHighestScore(scoredChoices, profile, randomFn)?.choice ?? choices[0] ?? null;
+  return pickCandidateFromScoreBand(scoredChoices, profile, randomFn).chosen?.choice ?? choices[0] ?? null;
 }
 
 function evaluateDerivedDefinition(definition, profile, buildRole = null) {
@@ -638,6 +696,12 @@ function evaluateDerivedDefinition(definition, profile, buildRole = null) {
   score += Math.round((definition.stunChance ?? 0) * 100) * 0.12 * (statWeights.stunChance ?? 0);
   score += Math.max(0, (definition.maxAttackTargets ?? 1) - 1) * 1.6 * (statWeights.areaDamage ?? 0);
   score += (definition.attackSplashRadius ?? 0) * 0.02 * (statWeights.areaDamage ?? 0);
+  score += (definition.linePierceTargets ?? 0) * 1.4 * (statWeights.areaDamage ?? 0);
+  score +=
+    Math.max(0, (definition.repeatAttackCount ?? 1) - 1) *
+    Math.max(0, definition.repeatAttackHitChance ?? 1) *
+    1.8 *
+    (statWeights.areaDamage ?? 0);
   score +=
     Math.round((statusSummary.bleedChance ?? 0) * 100) *
     ((statusSummary.bleedDamagePerSecond ?? 0) * Math.max(1, statusSummary.bleedDurationSeconds ?? 0)) *
@@ -686,11 +750,9 @@ function buildEquipmentPlanningContext(profile, planningContext = null) {
 
   return createEnemyPlanningContext({
     playerDefinitions: (profile?.unitSlots ?? [])
-      .filter((slot) => slot.isUnlocked && slot.unitDefinitionId)
+      .filter((slot) => slot.isUnlocked && slot.unitId)
       .map((slot) => {
-        const definition = getPlayerUnitBaseDefinition(
-          slot.unitBaseDefinitionId ?? slot.unitDefinitionId
-        );
+        const definition = getPlayerUnitBaseDefinition(slot.unitId);
         return definition ? deriveUnitDefinition(definition, slot) : null;
       })
       .filter(Boolean)
@@ -717,8 +779,17 @@ function analyzeEnemyEquipmentAssignment(profile, itemDefinition, planningContex
 
     const currentDefinition = deriveUnitDefinition(baseDefinition, createPseudoEnemySlot(slot));
     const currentValue = evaluateDerivedDefinition(currentDefinition, profileWeights, slot.buildRole);
+    const baseDefinitionIsRanged = isRangedDefinition(baseDefinition);
 
     for (const targetSlotKey of getItemAllowedSlots(itemDefinition)) {
+      if (
+        baseDefinitionIsRanged &&
+        targetSlotKey === "offhand" &&
+        itemDefinition?.slot === "weapon"
+      ) {
+        continue;
+      }
+
       if (!canEquipItemOnLoadout(slot.equipment, itemDefinition, targetSlotKey)) {
         continue;
       }
@@ -847,7 +918,7 @@ export function chooseEnemyRewardItem(
     };
   });
 
-  const chosen = pickHighestScore(candidates, profileWeights, randomFn);
+  const chosen = pickCandidateFromScoreBand(candidates, profileWeights, randomFn).chosen;
   return chosen?.assignment
     ? {
         itemDefinition: chosen.itemDefinition,
@@ -930,6 +1001,7 @@ function createSkillActionMetadata(definition) {
 
 function scoreSpawnAction(definition, battleContext, profile) {
   const definitionIsRanged = isRangedDefinition(definition);
+  const buildRoleTags = getEnemyBuildRoleTags(definition.buildRole);
   const hasFrontlineAnchor = battleContext.enemySummary.frontlineCount > 0;
   const hasRangedSupport = battleContext.enemySummary.rangedCount > 0;
   const preferredSupportWindowUnitCount = getBattlePreference(
@@ -949,9 +1021,16 @@ function scoreSpawnAction(definition, battleContext, profile) {
     battleContext.playerBaseHealthRatio > enemyAiBalance.finishingHealthRatio;
   const canAffordMeaningfulSupport =
     battleContext.resourceState.current >= Math.max(definition.cost, 30);
+  const derivedPowerScore = clamp(
+    evaluateDerivedDefinition(definition, profile, definition.buildRole) / 18,
+    -2.5,
+    4.5
+  );
 
   let score = 6;
   score += scoreTags(getDefinitionTags(definition), profile.tagWeights);
+  score += scoreTags(buildRoleTags, profile.tagWeights) * 0.45;
+  score += derivedPowerScore;
   score += definition.cost <= battleContext.resourceState.current * 0.5 ? 1 : -0.5;
   score -= definition.cooldown * 0.4;
 
@@ -964,6 +1043,10 @@ function scoreSpawnAction(definition, battleContext, profile) {
 
   if (battleContext.playerSummary.units.length > battleContext.enemySummary.units.length) {
     score += definitionIsRanged ? 1.2 : 3.6;
+  }
+
+  if (battleContext.enemySummary.units.length === 0 && battleContext.playerSummary.units.length === 0) {
+    score += definitionIsRanged ? 0.6 : 2.2;
   }
 
   if (battleContext.enemySummary.frontlineCount === 0 && battleContext.playerSummary.units.length > 0) {
@@ -1147,11 +1230,12 @@ function scoreSkillAction(definition, battleContext, enemyDefinitions, matchStat
     if (battleContext.playerSummary.units.length === 0) {
       return -5;
     }
-    score += battleContext.playerSummary.units.length * 2.6;
-    score += battleContext.playerSummary.rangedCount * 1.2;
-    score += (definition.value ?? 0) * 3.2;
+    score += battleContext.playerSummary.units.length * 1.5;
+    score += battleContext.playerSummary.rangedCount * 0.7;
+    score += (definition.value ?? 0) * 1.8;
     score += battleContext.nearestThreatDistance < enemyAiBalance.threatDistance ? 2.4 : 0;
-    score += battleContext.playerBaseHealthRatio <= enemyAiBalance.finishingHealthRatio ? 1.8 : 0;
+    score += battleContext.enemyBaseHealthRatio <= enemyAiBalance.baseThreatHealthRatio ? 1.4 : 0;
+    score += battleContext.playerBaseHealthRatio <= enemyAiBalance.finishingHealthRatio ? 0.8 : 0;
   }
 
   return score;
@@ -1193,21 +1277,18 @@ export function analyzeEnemyBattleAction(
     });
   }
 
-  const sortedCandidates = candidates
-    .map((candidate) => ({
-      ...candidate,
-      noisyScore: addNoise(candidate.score, profile, randomFn)
-    }))
-    .sort((left, right) => right.noisyScore - left.noisyScore);
-  const best = sortedCandidates[0] ?? null;
-  const action = best && best.score >= enemyAiBalance.actionThreshold
+  const { chosen, scoredCandidates } = pickCandidateFromScoreBand(candidates, profile, randomFn, {
+    scoreBandWindow: 1 + (profile?.riskTolerance ?? 0.5) * 0.9
+  });
+  const action = chosen && chosen.noisyScore >= enemyAiBalance.actionThreshold
     ? {
-        type: best.type,
-        id: best.id,
-        slotId: best.slotId ?? null,
-        sourceDefinitionId: best.sourceDefinitionId ?? null,
-        label: best.label ?? best.id,
-        score: best.score
+        type: chosen.type,
+        id: chosen.id,
+        slotId: chosen.slotId ?? null,
+        sourceDefinitionId: chosen.sourceDefinitionId ?? null,
+        label: chosen.label ?? chosen.id,
+        score: chosen.score,
+        noisyScore: chosen.noisyScore
       }
     : null;
 
@@ -1225,7 +1306,7 @@ export function analyzeEnemyBattleAction(
       resource: battleContext.resourceState.current,
       maxResource: battleContext.resourceState.max
     },
-    candidates: sortedCandidates.map((candidate) => ({
+    candidates: scoredCandidates.map((candidate) => ({
       type: candidate.type,
       id: candidate.id,
       slotId: candidate.slotId ?? null,
@@ -1380,7 +1461,7 @@ export function chooseEnemyCampManagement(
       });
     }
 
-    const chosen = pickHighestScore(candidates, profile, randomFn);
+    const chosen = pickCandidateFromScoreBand(candidates, profile, randomFn).chosen;
     if (!chosen || chosen.score < enemyAiBalance.campActionThreshold) {
       break;
     }

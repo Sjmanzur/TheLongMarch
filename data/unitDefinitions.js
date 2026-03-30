@@ -1,29 +1,16 @@
 // Player and enemy now share the same opening build foundations.
-// Player slots persist those shared base ids directly, while the enemy keeps
-// mirrored enemy-side definition ids so runtime maps can still distinguish
-// factions cleanly without reintroducing rigid enemy archetypes.
-
-export const LEGACY_PLAYER_UNIT_BASE_ID_MAP = {
-  militia: "melee-base",
-  archer: "ranged-base"
-};
-
-export const LEGACY_ENEMY_UNIT_DEFINITION_ID_MAP = {
-  raider: "enemy-melee-base",
-  slinger: "enemy-ranged-base",
-  "melee-base": "enemy-melee-base",
-  "ranged-base": "enemy-ranged-base"
-};
+// Player slots persist player-base ids directly, while enemy regional slots
+// persist enemy definition ids that point back to those shared bases.
 
 const ENEMY_BASE_PRESENTATION = {
   "melee-base": {
     id: "enemy-melee-base",
-    reward: 10,
+    reward: 7,
     color: 0xff7d6b
   },
   "ranged-base": {
     id: "enemy-ranged-base",
-    reward: 16,
+    reward: 9,
     color: 0xffc2b8
   }
 };
@@ -42,14 +29,14 @@ export const playerUnitBaseDefinitions = [
     definitionType: "player-base",
     defaultBuildRole: "frontline",
     aiTags: ["tempo"],
-    cost: 18,
-    reward: 5,
-    cooldown: 1.4,
-    maxHp: 35,
-    moveSpeed: 65,
-    attackDamage: 13,
+    cost: 15,
+    reward: 3,
+    cooldown: 1.5,
+    maxHp: 30,
+    moveSpeed: 42,
+    attackDamage: 3,
     attackRange: 24,
-    attackInterval: 0.8,
+    attackInterval: 1,
     color: 0x5dc6ff
   },
   {
@@ -61,14 +48,14 @@ export const playerUnitBaseDefinitions = [
     definitionType: "player-base",
     defaultBuildRole: "ranged-support",
     aiTags: ["poke"],
-    cost: 25,
-    reward: 5,
-    cooldown: 2.2,
-    maxHp: 25,
-    moveSpeed: 40,
-    attackDamage: 18,
-    attackRange: 118,
-    attackInterval: 1.5,
+    cost: 20,
+    reward: 3,
+    cooldown: 2.1,
+    maxHp: 20,
+    moveSpeed: 25,
+    attackDamage: 5,
+    attackRange: 100,
+    attackInterval: 1.4,
     color: 0xcbe9ff
   }
 ];
@@ -100,30 +87,21 @@ const enemyUnitDefinitionMap = new Map(
   enemyUnitDefinitions.map((definition) => [definition.id, definition])
 );
 
-export function migrateLegacyPlayerUnitBaseId(unitId) {
-  return LEGACY_PLAYER_UNIT_BASE_ID_MAP[unitId] ?? unitId ?? null;
-}
-
-export function migrateLegacyEnemyUnitDefinitionId(unitId) {
-  return LEGACY_ENEMY_UNIT_DEFINITION_ID_MAP[unitId] ?? unitId ?? null;
-}
-
 export function getPlayerUnitBaseDefinition(unitBaseId) {
-  return playerUnitBaseDefinitionMap.get(migrateLegacyPlayerUnitBaseId(unitBaseId)) ?? null;
+  return playerUnitBaseDefinitionMap.get(unitBaseId ?? null) ?? null;
 }
 
 export function getEnemyUnitDefinition(unitId) {
-  return enemyUnitDefinitionMap.get(migrateLegacyEnemyUnitDefinitionId(unitId)) ?? null;
+  return enemyUnitDefinitionMap.get(unitId ?? null) ?? null;
 }
 
 export function getEnemyUnitDefinitionIdForBase(unitBaseId) {
-  const migratedBaseId = migrateLegacyPlayerUnitBaseId(unitBaseId);
   return (
-    enemyUnitDefinitions.find((definition) => definition.sharedBaseDefinitionId === migratedBaseId)?.id ??
+    enemyUnitDefinitions.find((definition) => definition.sharedBaseDefinitionId === unitBaseId)?.id ??
     null
   );
 }
 
 export function getEnemySharedBaseDefinitionId(unitId) {
-  return getEnemyUnitDefinition(unitId)?.sharedBaseDefinitionId ?? migrateLegacyPlayerUnitBaseId(unitId);
+  return getEnemyUnitDefinition(unitId)?.sharedBaseDefinitionId ?? null;
 }

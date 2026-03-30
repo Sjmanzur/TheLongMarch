@@ -25,22 +25,22 @@ export const activeSkillTrees = [
     aiTags: ["economy", "tempo"],
     levels: [
       {
+        description: "Gain 30 supply instantly.",
+        cooldownSeconds: 60,
+        type: "resource",
+        value: 30
+      },
+      {
         description: "Gain 45 supply instantly.",
-        cooldownSeconds: 30,
+        cooldownSeconds: 55,
         type: "resource",
         value: 45
       },
       {
-        description: "Gain 55 supply instantly.",
-        cooldownSeconds: 30,
+        description: "Gain 65 supply instantly.",
+        cooldownSeconds: 50,
         type: "resource",
-        value: 55
-      },
-      {
-        description: "Gain 70 supply instantly.",
-        cooldownSeconds: 25,
-        type: "resource",
-        value: 70
+        value: 65
       }
     ]
   },
@@ -53,22 +53,22 @@ export const activeSkillTrees = [
     aiTags: ["offense", "swarm", "tempo"],
     levels: [
       {
-        description: "Deal 45 damage to all enemy units.",
-        cooldownSeconds: 30,
+        description: "Deal 18 damage to all enemy units.",
+        cooldownSeconds: 60,
+        type: "damage-all-enemies",
+        value: 18
+      },
+      {
+        description: "Deal 35 damage to all enemy units.",
+        cooldownSeconds: 55,
         type: "damage-all-enemies",
         value: 30
       },
       {
-        description: "Deal 70 damage to all enemy units.",
-        cooldownSeconds: 30,
+        description: "Deal 45 damage to all enemy units.",
+        cooldownSeconds: 50,
         type: "damage-all-enemies",
-        value: 45
-      },
-      {
-        description: "Deal 85 damage to all enemy units.",
-        cooldownSeconds: 25,
-        type: "damage-all-enemies",
-        value: 60
+        value: 46
       }
     ]
   },

@@ -131,12 +131,7 @@ function createHarnessEnemyBuildSlots(enemyDefinitions = [], enemyProfileId = nu
   return enemyDefinitions.map((definition, index) => ({
     slotId: definition.slotId ?? `enemy-unit-slot-${index + 1}`,
     displayName: definition.displayName ?? definition.name,
-    unitBaseDefinitionId:
-      definition.unitBaseDefinitionId ??
-      definition.sharedBaseDefinitionId ??
-      definition.sourceDefinitionId ??
-      null,
-    unitDefinitionId: definition.id,
+    unitId: definition.id,
     buildRole:
       definition.buildRole ??
       getPreferredEnemyBuildRole(definition, enemyProfileId),
@@ -186,6 +181,107 @@ function summarizeUnitsForFaction(matchState, faction, definitionsById) {
   };
 }
 
+const PLAYER_SPARRING_PROFILES = {
+  swarm: {
+    riskTolerance: 0.8,
+    skillAggression: 0.85,
+    frontlineBias: 1.4,
+    rangedBias: 0.6,
+    supportBias: 0.4,
+    finishBias: 1.1
+  },
+  bulwark: {
+    riskTolerance: 0.45,
+    skillAggression: 0.75,
+    frontlineBias: 1.2,
+    rangedBias: 0.7,
+    supportBias: 0.9,
+    finishBias: 0.55
+  },
+  skirmisher: {
+    riskTolerance: 0.68,
+    skillAggression: 0.9,
+    frontlineBias: 0.7,
+    rangedBias: 1.4,
+    supportBias: 1.35,
+    finishBias: 0.9
+  },
+  executioner: {
+    riskTolerance: 0.82,
+    skillAggression: 1.05,
+    frontlineBias: 1,
+    rangedBias: 1,
+    supportBias: 1.1,
+    finishBias: 1.35
+  }
+};
+
+function getPlayerSparringProfile(profileId) {
+  return PLAYER_SPARRING_PROFILES[profileId] ?? PLAYER_SPARRING_PROFILES.bulwark;
+}
+
+function addHarnessNoise(score, profile, randomFn = Math.random) {
+  const variance = 0.35 + (profile?.riskTolerance ?? 0.5) * 0.55;
+  return score + (randomFn() - 0.5) * variance;
+}
+
+function pickHarnessCandidateFromScoreBand(candidates, profile, randomFn = Math.random) {
+  if (!candidates.length) {
+    return null;
+  }
+
+  const scoredCandidates = candidates
+    .map((candidate) => ({
+      ...candidate,
+      noisyScore: addHarnessNoise(candidate.score, profile, randomFn)
+    }))
+    .sort((left, right) => right.noisyScore - left.noisyScore);
+  const bestNoisyScore = scoredCandidates[0]?.noisyScore ?? Number.NEGATIVE_INFINITY;
+  const scoreBandWindow = 0.8 + (profile?.riskTolerance ?? 0.5) * 0.8;
+  const scoreBand = scoredCandidates.filter(
+    (candidate) => candidate.noisyScore >= bestNoisyScore - scoreBandWindow
+  );
+  const scoreFloor = Math.min(...scoreBand.map((candidate) => candidate.noisyScore));
+  const weightedBand = scoreBand.map((candidate) => ({
+    candidate,
+    weight: Math.max(0.05, candidate.noisyScore - scoreFloor + 0.1)
+  }));
+  const totalWeight = weightedBand.reduce((sum, entry) => sum + entry.weight, 0);
+  if (totalWeight <= 0) {
+    return scoredCandidates[0] ?? null;
+  }
+
+  let threshold = randomFn() * totalWeight;
+  for (const entry of weightedBand) {
+    threshold -= entry.weight;
+    if (threshold <= 0) {
+      return entry.candidate;
+    }
+  }
+
+  return weightedBand[weightedBand.length - 1]?.candidate ?? scoredCandidates[0] ?? null;
+}
+
+function evaluateHarnessDefinitionPower(definition) {
+  const attackSpeed = 1 / Math.max(0.35, definition.attackInterval ?? 1);
+  return (
+    (definition.attackDamage ?? 0) +
+    attackSpeed * 10 +
+    (definition.maxHp ?? 0) / 8 +
+    (definition.armor ?? 0) * 1.8 +
+    (definition.moveSpeed ?? 0) / 18 +
+    (definition.attackRange ?? 0) / 70 +
+    (definition.piercingDamage ?? 0) * 1.1 +
+    Math.max(0, (definition.maxAttackTargets ?? 1) - 1) * 4 +
+    (definition.linePierceTargets ?? 0) * 3 +
+    Math.max(0, (definition.repeatAttackCount ?? 1) - 1) * 1.8 +
+    Math.round((definition.stunChance ?? 0) * 100) * 0.08 +
+    Math.round((definition.dodgeChance ?? 0) * 100) * 0.08 -
+    (definition.cost ?? 0) * 0.2 -
+    (definition.cooldown ?? 0) * 0.6
+  );
+}
+
 function choosePlayerSparringProfileId(playerDefinitions = [], skillDefinitions = []) {
   const rangedCount = playerDefinitions.filter((definition) => definition.attackRange >= 80).length;
   const frontlineCount = Math.max(0, playerDefinitions.length - rangedCount);
@@ -215,8 +311,11 @@ function choosePlayerBotAction(
   matchState,
   playerDefinitions,
   enemyDefinitions,
-  playerSkillDefinitions
+  playerSkillDefinitions,
+  playerBotProfileId,
+  randomFn = Math.random
 ) {
+  const profile = getPlayerSparringProfile(playerBotProfileId);
   const definitionMap = new Map(
     [...playerDefinitions, ...enemyDefinitions].map((definition) => [definition.id, definition])
   );
@@ -238,14 +337,21 @@ function choosePlayerBotAction(
       )
     : Number.POSITIVE_INFINITY;
   const resourceRatio = resourceState.current / Math.max(1, resourceState.max);
+  const minimumAffordableUnitCost = Math.min(
+    ...playerDefinitions.map((definition) => Math.max(1, definition.cost ?? 1))
+  );
   const availableSkills = playerSkillDefinitions
     .filter((definition) => matchState.getSkillCooldown("player", definition.id) <= 0)
     .map((definition) => {
-      let score = 0;
+      let score = 0.3 * profile.skillAggression;
       if (definition.type === "resource") {
-        score += resourceRatio <= enemyAiBalance.lowResourceRatio ? 7 : -2;
+        score += resourceRatio <= 0.55 ? 4.8 : -0.4;
+        score += resourceState.current < minimumAffordableUnitCost ? 2.6 : 0;
+        score += enemySummary.units.length > playerSummary.units.length ? 1.6 : 0;
+        score += playerSummary.units.length === 0 ? 2.1 : 0;
       } else if (definition.type === "heal-all-friendlies") {
-        score += playerSummary.totalMissingHp > 0 ? playerSummary.totalMissingHp / 8 : -4;
+        score += playerSummary.totalMissingHp > 0 ? playerSummary.totalMissingHp / 6 : -4;
+        score += nearestThreatDistance < enemyAiBalance.reactionDistance ? 1.4 : 0;
       } else if (definition.type === "stun-all-enemies") {
         score += enemySummary.units.length > 0 ? enemySummary.units.length * 2.2 : -4;
         score += nearestThreatDistance < enemyAiBalance.criticalThreatDistance ? 4 : 0;
@@ -263,6 +369,11 @@ function choosePlayerBotAction(
       } else if (definition.type === "damage-boost") {
         score += playerSummary.units.length > 0 ? playerSummary.units.length * 2.5 : -4;
         score += nearestPushDistance < enemyAiBalance.reactionDistance ? 3 : 0;
+        score += enemyBase.hp / Math.max(1, enemyBase.maxHp) <= enemyAiBalance.finishingHealthRatio ? 2.2 : 0;
+      } else if (definition.type === "convert-enemy-units") {
+        score += enemySummary.units.length > 0 ? enemySummary.units.length * 1.8 : -4;
+        score += enemySummary.rangedCount * 0.8;
+        score += (definition.value ?? 0) * 1.4;
       }
 
       return {
@@ -280,11 +391,13 @@ function choosePlayerBotAction(
     )
     .map((definition) => {
       const isRanged = definition.attackRange >= 80;
-      let score = 5;
+      const derivedPower = evaluateHarnessDefinitionPower(definition);
+      let score = 5 + Math.max(-1.5, Math.min(4, derivedPower / 18));
       score += definition.cost <= resourceState.current * 0.5 ? 1 : -0.5;
+      score += isRanged ? profile.rangedBias : profile.frontlineBias;
 
       if (playerSummary.frontlineCount === 0 && enemySummary.units.length > 0) {
-        score += isRanged ? -2 : 4;
+        score += isRanged ? -1.8 : 4;
       }
       if (enemySummary.rangedCount > playerSummary.frontlineCount) {
         score += isRanged ? 0.5 : 2.8;
@@ -292,11 +405,22 @@ function choosePlayerBotAction(
       if (nearestThreatDistance < enemyAiBalance.threatDistance) {
         score += isRanged ? 0.4 : 4;
       }
+      if (playerSummary.units.length === 0 && enemySummary.units.length === 0) {
+        score += isRanged ? 0.5 + profile.supportBias * 0.35 : 2 + profile.frontlineBias * 0.6;
+      }
+      if (
+        isRanged &&
+        playerSummary.frontlineCount > 0 &&
+        playerSummary.rangedCount === 0 &&
+        nearestThreatDistance > enemyAiBalance.criticalThreatDistance
+      ) {
+        score += profile.supportBias + 1.4;
+      }
       if (playerSummary.frontlineCount > enemySummary.frontlineCount + 1) {
         score += isRanged ? 2.2 : -0.4;
       }
       if (enemyBase.hp / Math.max(1, enemyBase.maxHp) <= enemyAiBalance.finishingHealthRatio) {
-        score += isRanged ? 2 : 1.2;
+        score += isRanged ? 2 + profile.finishBias : 1.2 + profile.finishBias * 0.4;
       }
 
       return {
@@ -306,9 +430,12 @@ function choosePlayerBotAction(
       };
     });
 
-  const candidates = [...availableSkills, ...availableUnits].sort((left, right) => right.score - left.score);
-  const best = candidates[0] ?? null;
-  return best && best.score >= enemyAiBalance.actionThreshold ? best : null;
+  const best = pickHarnessCandidateFromScoreBand(
+    [...availableSkills, ...availableUnits],
+    profile,
+    randomFn
+  );
+  return best && best.noisyScore >= enemyAiBalance.actionThreshold * 0.45 ? best : null;
 }
 
 function createEmptyActionCounts() {
@@ -318,6 +445,9 @@ function createEmptyActionCounts() {
     enemyDeferred: 0,
     playerSpawn: 0,
     playerSkill: 0,
+    playerDeferred: 0,
+    playerSpawnById: {},
+    playerSkillById: {},
     enemySpawnById: {},
     enemySkillById: {}
   };
@@ -391,7 +521,8 @@ function createSimulationRuntime(config) {
   const skillSystem = createSkillSystem(matchState, {
     playerSkillDefinitions: config.playerSkillDefinitions,
     enemySkillDefinitions: config.enemySkillDefinitions,
-    startingCooldownRatio: config.rules?.startingSkillCooldownRatio ?? 0
+    startingCooldownRatio:
+      config.startingSkillCooldownRatio ?? config.rules?.startingSkillCooldownRatio ?? 0
   });
   const combatSystem = createCombatSystem(matchState, config.rules, {
     isRangedUnit: (definition) => spawnSystem.isRanged(definition),
@@ -455,16 +586,21 @@ export function runSingleBattleSimulation(config, options = {}) {
             matchState,
             config.playerUnitDefinitions,
             enemyBattleDefinitions,
-            config.playerSkillDefinitions
+            config.playerSkillDefinitions,
+            playerBotProfileId,
+            randomFn
           ),
         onDecision: (entry) => {
           if (entry.deferred || !entry.action || !entry.succeeded) {
+            actionCounts.playerDeferred += 1;
             return;
           }
           if (entry.action.type === "spawn") {
             actionCounts.playerSpawn += 1;
+            incrementCount(actionCounts.playerSpawnById, getActionBreakdownKey(entry.action));
           } else if (entry.action.type === "skill") {
             actionCounts.playerSkill += 1;
+            incrementCount(actionCounts.playerSkillById, getActionBreakdownKey(entry.action));
           }
         }
       }
@@ -546,8 +682,12 @@ export function runSingleBattleSimulation(config, options = {}) {
       seed: simulationSeed,
       outcome: snapshot.outcome ?? "timeout",
       durationSeconds: roundNumber(matchState.getTime(), 2),
+      resourceRemaining: snapshot.resource ?? 0,
+      enemyResourceRemaining: snapshot.enemyResource ?? 0,
       playerBaseHp: snapshot.bases.find((base) => base.faction === "player")?.hp ?? 0,
       enemyBaseHp: snapshot.bases.find((base) => base.faction === "enemy")?.hp ?? 0,
+      rareKillGold: snapshot.battleStats?.playerRareKillGold ?? 0,
+      enemyRareKillGold: snapshot.battleStats?.enemyRareKillGold ?? 0,
       battleStats: snapshot.battleStats,
       playerBotProfileId,
       actionCounts,
@@ -620,6 +760,9 @@ export function runBattleBatchSimulation(config, options = {}) {
     averageDurationSeconds: averageMetric(results, (result) => result.durationSeconds, 2),
     averagePlayerBaseHp: averageMetric(results, (result) => result.playerBaseHp, 1),
     averageEnemyBaseHp: averageMetric(results, (result) => result.enemyBaseHp, 1),
+    averagePlayerSpawnActions: averageMetric(results, (result) => result.actionCounts.playerSpawn, 1),
+    averagePlayerSkillActions: averageMetric(results, (result) => result.actionCounts.playerSkill, 1),
+    averagePlayerDeferredActions: averageMetric(results, (result) => result.actionCounts.playerDeferred, 1),
     averageEnemySpawnActions: averageMetric(results, (result) => result.actionCounts.enemySpawn, 1),
     averageEnemySkillActions: averageMetric(results, (result) => result.actionCounts.enemySkill, 1),
     averageEnemyDeferredActions: averageMetric(results, (result) => result.actionCounts.enemyDeferred, 1),
@@ -632,6 +775,8 @@ export function runBattleBatchSimulation(config, options = {}) {
       (result) => result.scorecards.enemyResourceFloatSeconds,
       2
     ),
+    playerSpawnBreakdown: summarizeActionBreakdown(results, "playerSpawnById"),
+    playerSkillBreakdown: summarizeActionBreakdown(results, "playerSkillById"),
     enemySpawnBreakdown: summarizeActionBreakdown(results, "enemySpawnById"),
     enemySkillBreakdown: summarizeActionBreakdown(results, "enemySkillById"),
     results
@@ -779,6 +924,7 @@ export function runEnemyDecisionScenario(config, scenario, options = {}) {
     const { scene, matchState } = createSimulationRuntime({
       baseDefinitions: scenarioConfig.baseDefinitions,
       rules: scenarioConfig.rules,
+      startingSkillCooldownRatio: 0,
       unitDefinitions,
       playerUnitDefinitions: scenarioConfig.playerUnitDefinitions,
       enemyUnitDefinitions: enemyBattleDefinitions,

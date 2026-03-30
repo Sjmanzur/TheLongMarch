@@ -21,6 +21,7 @@ Documentation-first prototype for an expandable browser auto-battler.
 - `npm run dev`: start the browser build locally
 - `npm run build`: create a production build
 - `npm run ai:sim`: run the seeded AI automation suite and write a JSON report to `reports/ai-sim-report.json`
+- `npm run campaign:sim`: run the seeded campaign automation suite and write a JSON report to `reports/campaign-sim-report.json`
 
 ## Documentation And QA
 
@@ -75,35 +76,41 @@ For the full beginner-safe walkthrough, read `docs/content-authoring-guide.md` f
 
 ### Add A New Item
 
-1. Add a new object to `data/itemDefinitions.js`.
-2. Fill in:
-   - `id`
+1. Add a new row to the matching live item family in `data/itemDefinitions.js`:
+   - `weaponRows`
+   - `shieldRows`
+   - `chestArmorRows`
+   - `armsArmorRows`
+   - `legArmorRows`
+   - `headArmorRows`
+2. Fill in the fields that apply to that family. Common live fields include:
    - `name`
-   - `iconLabel`
-   - optional `iconFile`
-   - `slot`
+   - `rewardWhenHolderKilled`
+   - `costPenalty`
+   - `cooldownPenalty`
+   - `speedPenalty`
    - `marketPrice`
-   - `offerChance`
-   - optional `aiTags`
-   - `description`
-   - `inRewardPool`
-   - `attributeModifiers`
-   - `statModifiers`
-3. If the item only works for melee or ranged builds, use `conditionalModifiers` instead of hardcoding that logic in runtime.
-4. If the item needs on-hit statuses, splash attacks, or auras, author those payloads directly inside `combatEffects`.
-5. If the item can be equipped in more than one place, also add:
-   - `allowedSlots`
-6. If the item is a weapon, also add:
-   - `handedness`
+   - `specialEffect`
+   - `chanceOfferInRegion1` to `chanceOfferInRegion4`
+3. Weapon rows additionally define combat-line fields such as:
    - `weaponStyle`
-   - `baseAttackRange`
-7. `offerChance` controls how often the item can appear in market offers and post-battle reward choices relative to the other reward-pool items.
-8. If the item should be starter gear, add its id to `playerStarterEquipmentByUnitId` or `enemyStarterEquipmentByUnitId`. On the player side those keys now use base ids such as `melee-base` and `ranged-base`.
-9. If the item only uses existing modifier fields, conditional modifiers, or existing combat-effect payloads, the reward modal, inventory modal, unit sheet, drag/drop validation, and item tooltips will all update automatically.
-10. If the item introduces a brand-new stat or a brand-new combat-effect family, extend:
+   - `attackDamage`
+   - `piercingDamage`
+   - `attackInterval`
+   - `handedness`
+   - `offhandAllowed`
+   - `attackRange`
+   - status chances such as `poisonChance`, `stunChance`, and `bleedingChance`
+4. The runtime derives ids, icon labels, descriptions, AI tags, reward-pool eligibility, and most modifier bundles from those rows automatically.
+5. If a weapon can be equipped in `Off Hand`, set `offhandAllowed: true`. The runtime will expose `allowedSlots` automatically and apply the built-in 50% offhand effectiveness penalty.
+6. Region offer frequency now comes from `chanceOfferInRegion1` to `chanceOfferInRegion4`, and those values are treated as literal percent chances rolled once per reward or market set. `0` blocks the item in that region; `1` is intentionally very rare.
+7. If an item should be starter gear instead of a market/reward item, give it `0` in every region and add its id to `playerStarterEquipmentByUnitId` or `enemyStarterEquipmentByUnitId`. On the player side those keys now use base ids such as `melee-base` and `ranged-base`.
+8. If the item needs a supported special effect, author it through `specialEffect` or status chances so the shared item pipeline can derive the matching `combatEffects`.
+9. If the item introduces a brand-new stat or a brand-new combat-effect family, extend:
    - `src/equipment.js`
    - `src/slotAttributes.js`
    - the battle system that consumes that stat
+10. The current live item pool is intentionally narrow and content-owned: weapons plus offhand shields, chest armor, arms gear, leg armor, and head armor. If you want other gear categories back later, extend the item authoring model deliberately instead of slipping them back in as ad-hoc rows.
 
 ### Add A Camp Upgrade
 
@@ -150,12 +157,13 @@ For the full beginner-safe walkthrough, read `docs/content-authoring-guide.md` f
 4. Regional commander resets are now data-driven too: `regionalPlanning` in `data/enemyAiProfiles.js`, `enemyPlanning` / `strategyTags` in `data/campaignRegionDefinitions.js`, and `enemyRegionalBalance` in `data/gameConfig.js` together control how a new region commander rebuilds hidden gold, run upgrades, camp upgrades, and setup gear.
 5. Use `aiTags` in `data/unitDefinitions.js`, `data/runUpgrades.js`, `data/unitPassiveAbilities.js`, and `data/itemDefinitions.js` so new content automatically participates in the shared enemy utility scorers.
 6. Keep generic thresholds in `data/gameConfig.js` and keep `src/enemyAi.js` as the reader that translates those tags and weights into decisions.
-7. Use the in-battle debug overlay to inspect recent enemy decisions, export a replay JSON, export an AI-decision log JSON, or run a browser-side batch simulation before changing weights blindly.
+7. Use the in-battle debug overlay to inspect the current enemy state, but lean on auto-exported JSON in `reports/`, `npm run ai:sim`, and `npm run campaign:sim` for deeper tuning.
 8. Enemy run-upgrade picks, active-skill equips, hidden reward-item choices, regional respec planning, and regional build growth all flow through the same shared scorers, so prefer improving those shared utilities instead of patching one-off decisions in app flow code.
 9. Keep `src/battleAnalysis.js` aligned with the real battle systems instead of adding a separate tuning-only ruleset, so simulation results stay representative of actual matches.
 10. Add new automated profile sweeps or scenario probes in `data/aiTestScenarios.js` instead of hardcoding them into the CLI script.
 11. If a scenario should expect different answers from different commanders, use `profileExpectations` in `data/aiTestScenarios.js` rather than branching inside the harness.
-12. Use `npm run ai:sim` for seeded automation, and pass `--baseline=reports/ai-sim-report.json` when you want a quick regression comparison against an older saved report.
+12. Use `npm run ai:sim` for seeded battle-level automation, and pass `--baseline=reports/ai-sim-report.json` when you want a quick regression comparison against a previously captured report.
+13. Use `npm run campaign:sim` for seeded campaign-level automation when you want to probe route, market, event, engineers, and multi-node progression behavior.
 
 ### Tune Generic Balance
 

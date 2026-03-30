@@ -35,13 +35,15 @@ Build a simple but expandable 2D browser auto-battler where the player spawns un
 - Camp progression screen with fixed unit slots built from player unit bases, a unit-sheet modal for inspection/equipment, and skill-slot drag-and-drop
 - Camp-side `H` debug modal for manual node/service launches and instant progression testing
 - Camp equipment flow with battle-reward item choices, inventory browsing, drag-to-unequip handling, and per-unit equipment management
-- Data-driven combat items that can now add on-hit statuses, splash attacks, nearby ally attack-speed auras, and close-range damage auras
+- A single live item roster in `data/itemDefinitions.js`, currently authored as weapons plus offhand shields, chest armor, arms gear, leg armor, and head armor from balance-table-style sources and used directly by rewards, market offers, tooltips, and enemy gearing
+- Data-driven weapon effects that can now add on-hit statuses, splash attacks, line-pierce shots, and repeated hit rolls
+- Runtime combat now resolves attacks through damage ranges, crit chance, crit damage, and impact-style movement passives instead of only flat fixed hits
 - Node-gated service flow for battles, per-visit-restocking market visits, unit training, engineers-guild repairs/upgrades, authored `?` event nodes, and immediate-outcome `?` event nodes
 - Persistent player camp HP plus an engineers-guild modal for repairs and gold-funded camp upgrades
 - Player run level-ups now also restore camp HP, and clearing a full region now fully repairs the player camp
 - Centralized generic balance tuning in `data/gameConfig.js`
 - Content-owned icon metadata for active skills and items so new content can be added without extra UI wiring
-- Persistent gold rewards, region-end bonus rewards, a weighted camp market with owned-item offer penalties, region-based item locks, visit-based restocks, and gold-based slot unlocking with catch-up slot progression
+- Persistent gold rewards, region-end bonus rewards, a camp market whose offers are rolled from literal per-region item percentages with owned-item offer penalties, region-based item locks, visit-based restocks, and gold-based slot unlocking with catch-up slot progression
 - Player run leveling with random level-up choices between active and passive skills, including the new enemy-conversion active skill path
 - Enemy commander profiles with utility-scored battle decisions, run upgrades, and equipment choices
 - Region-persistent enemy build slots that now start from the same shared melee/ranged bases as the player, while keeping commander-owned attributes, passives, equipment, and build-role intent across battles within the current region
@@ -57,6 +59,7 @@ Build a simple but expandable 2D browser auto-battler where the player spawns un
 - Unit-slot passive-ability progression with role-aware random choices every 3 ranks
 - One lane
 - One player resource that now scales upward across campaign progress through higher per-tick battle income and richer build-based kill rewards
+- Victory gold now scales from mission stage, battle speed, spared resources, and rare bounty drops instead of from flat kill-count gold
 - Offhand-capable weapons stay usable, but they operate at half effectiveness when carried in the off hand
 - AI enemy
 - Two camps

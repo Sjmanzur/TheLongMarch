@@ -1,9 +1,42 @@
 # Change Log
 
+## 2026-03-30
+
+- Re-authored the full live item roster's `chanceOfferInRegion1..4` values around much stricter rarity bands, so early regions now surface mostly starter-tier and modest gear while premium items stay blocked, rare, or genuinely late-game by region.
+- Tweaked reward/market fallback filling so equal-chance items break ties with a tiny random roll instead of file order, preventing one "common" item from monopolizing offers just because it appears first in `data/itemDefinitions.js`.
+- Retuned `Swarm Captain` after the global weapon-speed normalization: the profile now values `ranged` and `poke` pressure more explicitly, punishes unsupported frontline spam more strongly, and shifts some attribute/equipment preference away from pure attack-speed stacking toward mixed damage plus sturdier pressure.
+- Re-normalized the full live weapon roster's `attackInterval` values so fast weapons still feel fast, normal weapons sit in a healthier middle band, and heavy hitters stay slow without collapsing into absurd attack-speed edge cases once build stats are applied.
+- Tightened fresh-run opening parity again so battle one now clamps the enemy back to the shared starting run level as well as starter gear, preventing pre-upgraded enemy active skills like `War Drum II` from appearing before the enemy has actually earned levels in-run.
+- Changed item-offer generation so `chanceOfferInRegion1..4` now behave like literal percent chances rolled once per reward or market set instead of repeated internal re-rolls, making `1%` drops genuinely rare while still using fallback filling to avoid empty reward or market slots.
+- Re-economized enemy AI action, gear, upgrade, and skill scoring around tighter score bands plus minimal randomness so commanders keep stronger personalities without collapsing into perfectly deterministic picks.
+- Reduced `Turncoat Order` over-dominance in both equip-time and cast-time scoring, and taught spawn scoring to read derived build power plus role tags more directly so the enemy waits less and deploys its real slot builds more proactively.
+- Fixed the AI harness so scenario probes no longer inherit battle-start skill cooldowns, and made the player sparring bot use its intended profile/scoring path instead of silently defaulting to the wrong commander brain.
+- Enriched replay and AI-log autoexports with battle context, summarized unit and skill definitions, enemy regional metadata, rounded candidate score data, and aggregate decision summaries for easier post-run analysis.
+- Added a first campaign-level automation harness plus `npm run campaign:sim`, so regional route flow, market and event resolution, and multi-node economy/progression can now be probed in seeded reports alongside the existing battle AI suite.
+
 ## 2026-03-27
 
+- Tightened early item pacing so heavy outliers like `Crossbow`, `Heavy Crossbow`, and `Iron Gauntlet` are no longer eligible in region 1 offers, making the new per-region offer weights read more like a progression curve instead of a loose rarity hint.
+- Reduced early hidden enemy snowball by lowering region-entry hidden gold, raising the threshold for camp-spending decisions, and capping enemy camp-management to fewer purchases per battle.
+- Stopped enemy ranged builds from auto-equipping melee weapons into `Off Hand`, so ranged regional slots no longer treat a free sidearm as an always-correct upgrade over the shared `Throwing Stone` opener.
+
+- Replaced the mixed old equipment pool with a clean authored live roster in `data/itemDefinitions.js`, then reintroduced a narrow shield family as real offhand items with per-region offer weights and runtime stun-immunity support, a torso chest-armor family with authored armor/dodge profiles, an arms-gear family with speed bonuses plus authored proximity/ranged conditional effects, a leg-armor family with authored mobility and dodge variants, and a head-armor family with light dodge or heavy protection variants.
+- Collapsed the old layered item-authoring path into one current weapon source that stores each weapon's full stat line, per-region offer chances, and special-effect payload in one place.
+- Added direct runtime support for region-weighted item offers, line-pierce weapon shots, and repeated-hit weapons so the new roster can express effects like Heavy Crossbow piercing and Flail multi-roll attacks without legacy override scaffolding.
+
+- Cleanup extensivo del runtime: los slots del jugador y del enemigo ahora persisten un solo `unitId`, se eliminaron los mirrors transicionales de ids de unidad y se quitaron las rutas de carga que intentaban reconciliar shapes viejas del profile y la campania.
+- Simplified campaign/profile loading so version mismatches now rebuild against the current schema instead of carrying forward transitional migration branches.
+- Tightened documentation and content authoring notes around the single-source-of-truth `unitId` model and the current no-backward-compat cleanup stance.
+
+- Imported the attached `docs/weaponSheet.xlsx` balance pass into `data/itemDefinitions.js` as a data-driven weapon-sheet layer that overrides earlier authored weapon rows by id and adds the missing melee / ranged weapons in one place.
+- Added spreadsheet-backed weapon stats for newly introduced weapons such as Wooden Shortsword, Iron Shortsword, Scimitar, Katana, Falchion, Greatsword, Great Axe, Spear, Throwing Axe, Throwing Knives, Shuriken, Bowler, Longbow, Heavy Crossbow, and Handcannon.
+- Added item-driven `killRewardBonus` support so especially valuable weapons can increase the resource reward granted when their holder is killed, matching the balance sheet more closely.
+- Reworked victory-gold calculation so battle rewards now come from mission stage, battle speed, spared supply, and rare bounty drops instead of adding direct kill-count gold.
+- Changed region-clear rewards to grant a fixed 3 player run XP plus 2 unit-slot XP to each unlocked unit while still keeping the existing bonus-gold and full-camp-heal flow.
+- Added derived damage ranges and crit stats on top of central attack power, so combat now rolls real min-max hits and critical strikes instead of only fixed attack-damage numbers.
+- Renamed the `Battle Dash` unit passive to `Ramming` and made its movement burst now slam the first collided enemy for bonus damage plus a stun.
 - Added drag-and-drop handling for already equipped gear in the unit sheet, so compatible items can now move between `Weapon` and `Off Hand` and any equipped item can be dragged back into inventory to unequip it.
-- Adjusted player-slot sanitization so starter gear is still seeded for new or legacy slots, but intentionally unequipped gear no longer silently reappears after a refresh.
+- Adjusted player-slot sanitization so starter gear is still seeded for current slots that need it, but intentionally unequipped gear no longer silently reappears after a refresh.
 - Added exact numeric attribute-help tooltip copy, player-camp recovery of 25 HP per player run level gained, and full camp restoration when a region is cleared.
 - Added a generic 50%-effectiveness penalty for weapons carried in the off hand, keeping offhand-capable weapons flexible without letting them match full main-hand power.
 - Rebalanced early and mid-run battle economy by adding mission-stage-scaled resource ticks, making kill-resource rewards depend on unit gear and rank, and raising full-repair pricing so army upgrades are less choked by overly tight gold/supply pacing.
@@ -49,7 +82,7 @@
 - Updated enemy planning and battle boot so commander build roles now influence enemy stat growth, passive picks, reward-item valuation, and equipped-skill scoring, while battle still uses the existing abstract spawn roster for safety.
 - Prepared later convergence work by keying enemy build ownership to the current region / commander pair, so a future full regional respec and true spawn-from-slot parity can be layered on without replacing the new save shape again.
 - Refactored the player-side unit model away from closed `Militia` / `Archer` classes into free-build bases, with `melee-base` and `ranged-base` now acting as the player's persisted unit foundations while keeping enemy units on authored definitions for now.
-- Added conservative save migration and runtime compatibility for the new player-base model by introducing `unitBaseDefinitionId`, mapping legacy player ids onto the new base ids, and keeping the older `unitDefinitionId` field mirrored alongside it during the transition.
+- Introduced the player-base model that eventually converged on today's single `unitId` slot reference.
 - Updated battle boot, camp flow, enemy planning readers, starter gear mappings, AI test data, and documentation so the player side now reads unit bases consistently while the enemy continues to evaluate builds from final derived stats and tags.
 - Added a dedicated `docs/content-authoring-guide.md` in Spanish with a beginner-safe walkthrough for units, items, run skills, unit passives, campaign nodes/events, campaign regions, economy tuning, starter gear, and AI tag authoring.
 - Added explanatory maintenance comments to the key content-owner and progression-reader files so new developers can understand which data belongs where and which runtime systems consume it.
@@ -176,7 +209,7 @@
 - Updated unit-slot unlocking so new slots immediately recruit a random standard player unit with starter gear, switched market and reward item rolls to weighted appearance chances, compacted the market to icon-plus-price cards with hover tooltips, fixed inventory selling, and added Pickaxe, Iron Boots, Sandals, Crossbow, Dagger, and Gambeson to the item pool.
 - Hardened camp economy and unlock flows by flooring sell values to at least 1 gold, resetting newly unlocked unit slots to clean baseline progression data, and replacing stale future-recruit wording with generic unassigned-slot copy.
 - Centralized generic balance tuning in `data/gameConfig.js`, moved active-skill and item icon metadata into the same definition files that own their gameplay data, removed the old shared camp description square, expanded the mission panel to full width, and replaced unit-card inspection with a larger unit-sheet modal that combines rank management, details, passive readouts, equipment slots, and draggable inventory items.
-- Hardened player-slot migration so repaired or newly assigned unlocked slots always regain valid starter equipment instead of keeping a missing-weapon loadout after older save migrations.
+- Hardened player-slot loading so repaired or newly assigned unlocked slots always regain valid starter equipment instead of keeping a missing-weapon loadout after broken transitional data loads.
 - Reshaped the unit-sheet modal into a more character-sheet-like composition with details on the left, equipment on the right, passive abilities below, and inventory in its own lower panel, while keeping the existing progression and drag/drop systems intact.
 - Flattened the unit-sheet details area into one wider combined view so attributes and derived stats are visible at the same time, removing the extra tab/arrow toggle and repeated header copy.
 - Tightened the unit-sheet modal again so it better matches the intended mockup: a denser details block, a compact silhouette-style equipment layout, and shorter passive/inventory panels that fit the sheet without wasting vertical space.

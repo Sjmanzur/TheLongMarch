@@ -10,27 +10,33 @@ const ALL_ROLES = ["melee", "ranged"];
 export const unitPassiveAbilityTrees = [
   {
     id: "battle-dash",
-    name: "Battle Dash",
+    name: "Ramming",
     allowedRoles: ALL_ROLES,
-    aiTags: ["mobility", "tempo"],
+    aiTags: ["mobility", "tempo", "control", "burst"],
     levels: [
       {
         type: "battle-dash",
-        description: "Dash forward every 3 seconds.",
+        description: "Rush forward every 3 seconds and slam the first collided enemy for bonus damage and a stun.",
         intervalSeconds: 3,
-        distance: 26
+        distance: 26,
+        slamDamageMultiplier: 1.35,
+        slamStunDurationSeconds: 0.8
       },
       {
         type: "battle-dash",
-        description: "Dash forward every 3 seconds with a longer burst.",
+        description: "Rush forward every 3 seconds with a longer slam that hits harder and stuns longer.",
         intervalSeconds: 3,
-        distance: 38
+        distance: 38,
+        slamDamageMultiplier: 1.55,
+        slamStunDurationSeconds: 1.1
       },
       {
         type: "battle-dash",
-        description: "Dash forward every 2.5 seconds with a strong burst.",
+        description: "Rush forward every 2.5 seconds with a brutal slam for heavy damage and a long stun.",
         intervalSeconds: 2.5,
-        distance: 50
+        distance: 50,
+        slamDamageMultiplier: 1.8,
+        slamStunDurationSeconds: 1.5
       }
     ]
   },

@@ -3,7 +3,6 @@ import {
   getEnemySharedBaseDefinitionId,
   getEnemyUnitDefinition,
   getPlayerUnitBaseDefinition,
-  migrateLegacyPlayerUnitBaseId,
   playerUnitBaseDefinitions
 } from "../data/unitDefinitions.js";
 import {
@@ -152,37 +151,34 @@ function createItemOfferContext(profile, overrides = {}) {
 }
 
 function getEffectiveItemOfferChance(itemDefinition, offerContext = {}) {
-  let weight = getItemOfferChance(itemDefinition);
+  let chance = getItemOfferChance(itemDefinition, offerContext);
   if (offerContext?.ownedItemIds?.has?.(itemDefinition?.id)) {
-    weight *= campaignBalance.ownedItemOfferPenaltyMultiplier ?? 0.8;
+    chance *= campaignBalance.ownedItemOfferPenaltyMultiplier ?? 0.8;
   }
 
-  return Math.max(0, weight);
+  return Math.max(0, Math.min(100, chance));
 }
 
-function rollWeightedItemId(itemDefinitions, randomFn = Math.random, offerContext = {}) {
-  if (!itemDefinitions.length) {
-    return null;
-  }
-
-  const totalWeight = itemDefinitions.reduce(
-    (sum, itemDefinition) => sum + getEffectiveItemOfferChance(itemDefinition, offerContext),
-    0
-  );
-  if (totalWeight <= 0) {
-    return null;
-  }
-
-  let threshold = randomFn() * totalWeight;
-
-  for (const itemDefinition of itemDefinitions) {
-    threshold -= getEffectiveItemOfferChance(itemDefinition, offerContext);
-    if (threshold <= 0) {
-      return itemDefinition.id;
-    }
-  }
-
-  return itemDefinitions[itemDefinitions.length - 1]?.id ?? null;
+function rollOfferEligibleItems(itemDefinitions, randomFn = Math.random, offerContext = {}) {
+  return itemDefinitions
+    .map((itemDefinition) => {
+      const chance = getEffectiveItemOfferChance(itemDefinition, offerContext);
+      return {
+        itemDefinition,
+        chance,
+        roll: randomFn()
+      };
+    })
+    .filter((entry) => entry.chance > 0 && entry.roll * 100 < entry.chance)
+    .sort((left, right) => {
+      const leftNormalizedRoll = left.roll / Math.max(0.0001, left.chance / 100);
+      const rightNormalizedRoll = right.roll / Math.max(0.0001, right.chance / 100);
+      if (leftNormalizedRoll !== rightNormalizedRoll) {
+        return leftNormalizedRoll - rightNormalizedRoll;
+      }
+      return right.chance - left.chance;
+    })
+    .map((entry) => entry.itemDefinition);
 }
 
 function parseItemInstanceIndex(instanceId) {
@@ -190,10 +186,10 @@ function parseItemInstanceIndex(instanceId) {
   return match ? Number(match[1]) : 0;
 }
 
-function createEquippedLoadoutForUnit(unitDefinitionId, faction, nextItemState) {
+function createEquippedLoadoutForUnit(unitId, faction, nextItemState) {
   let loadout = createEmptyEquipmentLoadout();
 
-  for (const starterItemId of getStarterEquipmentIdsForUnit(unitDefinitionId, faction)) {
+  for (const starterItemId of getStarterEquipmentIdsForUnit(unitId, faction)) {
     const itemInstance = createItemInstance(starterItemId, nextItemState.value);
     nextItemState.value += 1;
     loadout = equipItemOnLoadout(loadout, itemInstance).loadout;
@@ -202,11 +198,11 @@ function createEquippedLoadoutForUnit(unitDefinitionId, faction, nextItemState) 
   return loadout;
 }
 
-function fillMissingStarterEquipment(loadout, unitDefinitionId, faction, nextItemState) {
+function fillMissingStarterEquipment(loadout, unitId, faction, nextItemState) {
   let nextLoadout = sanitizeEquipmentLoadout(loadout);
 
   // Save repair should restore missing starter gear without throwing away valid equipped items.
-  for (const starterItemId of getStarterEquipmentIdsForUnit(unitDefinitionId, faction)) {
+  for (const starterItemId of getStarterEquipmentIdsForUnit(unitId, faction)) {
     const starterDefinition = getItemDefinition(starterItemId);
     const targetSlotKey = getItemAllowedSlots(starterDefinition).find(
       (slotKey) => !nextLoadout[slotKey]
@@ -223,37 +219,33 @@ function fillMissingStarterEquipment(loadout, unitDefinitionId, faction, nextIte
   return nextLoadout;
 }
 
-function getPlayerUnitDefinition(unitDefinitionId) {
-  return getPlayerUnitBaseDefinition(unitDefinitionId);
+function getPlayerUnitDefinition(unitId) {
+  return getPlayerUnitBaseDefinition(unitId);
 }
 
 function getPlayerSlotDefinitionId(slot) {
-  return slot?.unitBaseDefinitionId ?? slot?.unitDefinitionId ?? null;
+  return slot?.unitId ?? null;
 }
 
 function getEnemySlotDefinitionId(slot) {
-  const rawId = slot?.unitDefinitionId ?? slot?.unitBaseDefinitionId ?? null;
-  return getEnemyUnitDefinition(rawId)?.id ?? null;
+  return getEnemyUnitDefinition(slot?.unitId ?? null)?.id ?? null;
 }
 
 function getEnemySlotBaseDefinitionId(slot) {
-  const baseId = getEnemySharedBaseDefinitionId(
-    slot?.unitBaseDefinitionId ?? slot?.unitDefinitionId ?? null
-  );
+  const baseId = getEnemySharedBaseDefinitionId(slot?.unitId ?? null);
   return getPlayerUnitDefinition(baseId) ? baseId : null;
 }
 
 function createDefaultUnitSlots(playerUnitBases, nextItemState) {
   return Array.from({ length: DEFAULT_UNIT_SLOT_COUNT }, (_, index) => {
     const isUnlocked = index < DEFAULT_UNLOCKED_UNIT_SLOTS;
-    const unitDefinitionId = isUnlocked ? playerUnitBases[index]?.id ?? null : null;
+    const unitId = isUnlocked ? playerUnitBases[index]?.id ?? null : null;
 
     return {
       slotId: `unit-slot-${index + 1}`,
       displayName: `Unit ${index + 1}`,
       isUnlocked,
-      unitBaseDefinitionId: unitDefinitionId,
-      unitDefinitionId,
+      unitId,
       level: unitSlotBalance.startingRank,
       xp: unitSlotBalance.startingXp,
       nextLevelXp: unitSlotBalance.startingNextRankXp,
@@ -261,8 +253,8 @@ function createDefaultUnitSlots(playerUnitBases, nextItemState) {
       attributes: createDefaultSlotAttributes(),
       unitPassiveLevels: {},
       pendingPassiveChoices: [],
-      equipment: unitDefinitionId
-        ? createEquippedLoadoutForUnit(unitDefinitionId, "player", nextItemState)
+      equipment: unitId
+        ? createEquippedLoadoutForUnit(unitId, "player", nextItemState)
         : createEmptyEquipmentLoadout()
     };
   });
@@ -285,8 +277,7 @@ function getCurrentCampaignRegionDefinition(campaignState) {
 function summarizeEnemyRegionalBuildSlots(enemyUnitSlots = []) {
   return enemyUnitSlots.map((slot) => ({
     slotId: slot.slotId,
-    unitBaseDefinitionId: getEnemySlotBaseDefinitionId(slot),
-    unitDefinitionId: getEnemySlotDefinitionId(slot),
+    unitId: getEnemySlotDefinitionId(slot),
     mirroredPlayerSlotId: slot.mirroredPlayerSlotId ?? null,
     buildRole: slot.buildRole ?? null,
     level: Math.max(unitSlotBalance.startingRank, Number(slot.level) || unitSlotBalance.startingRank),
@@ -300,16 +291,14 @@ function sanitizeEnemyRegionalBuildSlotSummary(rawSlot) {
     return null;
   }
 
-  const definition = getEnemyUnitDefinition(
-    rawSlot.unitDefinitionId ?? rawSlot.unitBaseDefinitionId ?? null
-  );
+  const definition = getEnemyUnitDefinition(rawSlot.unitId ?? null);
 
   return {
-    ...rawSlot,
-    unitBaseDefinitionId:
-      definition?.sharedBaseDefinitionId ??
-      getEnemySharedBaseDefinitionId(rawSlot.unitBaseDefinitionId ?? rawSlot.unitDefinitionId ?? null),
-    unitDefinitionId: definition?.id ?? null
+    slotId: typeof rawSlot.slotId === "string" ? rawSlot.slotId : null,
+    unitId: definition?.id ?? null,
+    mirroredPlayerSlotId:
+      typeof rawSlot.mirroredPlayerSlotId === "string" ? rawSlot.mirroredPlayerSlotId : null,
+    buildRole: typeof rawSlot.buildRole === "string" ? rawSlot.buildRole : null
   };
 }
 
@@ -453,15 +442,13 @@ function createDefaultEnemyUnitSlots(nextItemState, campaignState, enemyRun, pla
   const mirroredPlayerSlots = getEnemyMirroredPlayerSlots(playerSlots);
   return Array.from({ length: ENEMY_UNIT_SLOT_COUNT }, (_, index) => {
     const definition = enemyUnitDefinitions[index] ?? null;
-    const unitDefinitionId = definition?.id ?? null;
-    const unitBaseDefinitionId = definition?.sharedBaseDefinitionId ?? null;
+    const unitId = definition?.id ?? null;
     const mirroredPlayerSlot = mirroredPlayerSlots[index % Math.max(1, mirroredPlayerSlots.length)] ?? null;
 
     return {
       slotId: `enemy-unit-slot-${index + 1}`,
       displayName: `Enemy ${index + 1}`,
-      unitBaseDefinitionId,
-      unitDefinitionId,
+      unitId,
       regionRunId: owner.regionRunId,
       commanderProfileId: owner.commanderProfileId,
       mirroredPlayerSlotId: mirroredPlayerSlot?.slotId ?? null,
@@ -471,8 +458,8 @@ function createDefaultEnemyUnitSlots(nextItemState, campaignState, enemyRun, pla
       level: unitSlotBalance.startingRank,
       attributes: createDefaultSlotAttributes(),
       unitPassiveLevels: {},
-      equipment: unitBaseDefinitionId
-        ? createEquippedLoadoutForUnit(unitBaseDefinitionId, "enemy", nextItemState)
+      equipment: definition?.sharedBaseDefinitionId
+        ? createEquippedLoadoutForUnit(definition.sharedBaseDefinitionId, "enemy", nextItemState)
         : createEmptyEquipmentLoadout()
     };
   });
@@ -509,8 +496,9 @@ function sanitizeRewardSummary(rawSummary) {
   }
 
   const missionStage = Math.max(1, Number(rawSummary.missionStage) || 1);
+  const battleDurationSeconds = Math.max(0, Number(rawSummary.battleDurationSeconds) || 0);
   const stageGold = Math.max(0, Number(rawSummary.stageGold) || 0);
-  const killGold = Math.max(0, Number(rawSummary.killGold) || 0);
+  const speedGold = Math.max(0, Number(rawSummary.speedGold ?? rawSummary.killGold) || 0);
   const thriftGold = Math.max(0, Number(rawSummary.thriftGold) || 0);
   const bountyGold = Math.max(0, Number(rawSummary.bountyGold) || 0);
   const regionCompletionBonus = rawSummary.regionCompletionBonus
@@ -528,14 +516,15 @@ function sanitizeRewardSummary(rawSummary) {
 
   return {
     missionStage,
+    battleDurationSeconds,
     stageGold,
-    killGold,
+    speedGold,
     thriftGold,
     bountyGold,
     regionCompletionBonus,
     total:
       stageGold +
-      killGold +
+      speedGold +
       thriftGold +
       bountyGold +
       (regionCompletionBonus?.gold ?? 0)
@@ -580,15 +569,42 @@ function fillUniqueItemIds(
   }
 
   const remainingItems = rewardPoolItems.filter((itemDefinition) => !seen.has(itemDefinition.id));
+  const eligibleItems = rollOfferEligibleItems(remainingItems, randomFn, offerContext);
 
-  while (unique.length < count && remainingItems.length) {
-    const nextItemId = rollWeightedItemId(remainingItems, randomFn, offerContext);
-    const nextIndex = remainingItems.findIndex((itemDefinition) => itemDefinition.id === nextItemId);
-    if (nextIndex === -1) {
+  for (const itemDefinition of eligibleItems) {
+    if (seen.has(itemDefinition.id)) {
+      continue;
+    }
+
+    unique.push(itemDefinition.id);
+    seen.add(itemDefinition.id);
+    if (unique.length >= count) {
+      return unique;
+    }
+  }
+
+  const fallbackItems = rewardPoolItems
+    .filter((itemDefinition) => !seen.has(itemDefinition.id))
+    .map((itemDefinition) => ({
+      itemDefinition,
+      chance: getEffectiveItemOfferChance(itemDefinition, offerContext),
+      tieRoll: randomFn()
+    }))
+    .sort((left, right) => {
+      if (left.chance !== right.chance) {
+        return right.chance - left.chance;
+      }
+
+      return left.tieRoll - right.tieRoll;
+    })
+    .map((entry) => entry.itemDefinition);
+
+  while (unique.length < count && fallbackItems.length) {
+    const nextItemDefinition = fallbackItems.shift();
+    if (!nextItemDefinition) {
       break;
     }
 
-    const [nextItemDefinition] = remainingItems.splice(nextIndex, 1);
     unique.push(nextItemDefinition.id);
     seen.add(nextItemDefinition.id);
   }
@@ -647,15 +663,13 @@ function createRegionCompletionReward(region, regionDefinition) {
     playerRunXp: Math.max(
       0,
       Math.round(
-        ((rewardConfig.playerRunXpBase ?? 0) + regionIndex * (rewardConfig.playerRunXpPerRegion ?? 0)) *
-          rewardMultiplier
+        (rewardConfig.playerRunXpBase ?? 0) + regionIndex * (rewardConfig.playerRunXpPerRegion ?? 0)
       )
     ),
     unitSlotXp: Math.max(
       0,
       Math.round(
-        ((rewardConfig.unitSlotXpBase ?? 0) + regionIndex * (rewardConfig.unitSlotXpPerRegion ?? 0)) *
-          rewardMultiplier
+        (rewardConfig.unitSlotXpBase ?? 0) + regionIndex * (rewardConfig.unitSlotXpPerRegion ?? 0)
       )
     ),
     healCampToFull: rewardConfig.healCampToFull !== false
@@ -742,7 +756,7 @@ function detectActiveRun(profile, fallback) {
       const fallbackSlot = fallback?.unitSlots?.[index];
       return (
         slot?.isUnlocked !== fallbackSlot?.isUnlocked ||
-        (slot?.unitDefinitionId ?? null) !== (fallbackSlot?.unitDefinitionId ?? null) ||
+        (slot?.unitId ?? null) !== (fallbackSlot?.unitId ?? null) ||
         (slot?.level ?? unitSlotBalance.startingRank) !==
           (fallbackSlot?.level ?? unitSlotBalance.startingRank) ||
         (slot?.xp ?? unitSlotBalance.startingXp) !== (fallbackSlot?.xp ?? unitSlotBalance.startingXp) ||
@@ -900,41 +914,27 @@ function sanitizeUnitSlots(rawSlots, playerUnitBases, nextItemState = { value: 1
   return fallback.map((defaultSlot, index) => {
     const source = rawSlots?.[index] ?? {};
     const isUnlocked = typeof source.isUnlocked === "boolean" ? source.isUnlocked : defaultSlot.isUnlocked;
-    const rawBaseId =
-      typeof source.unitBaseDefinitionId === "string"
-        ? source.unitBaseDefinitionId
-        : typeof source.unitDefinitionId === "string"
-          ? migrateLegacyPlayerUnitBaseId(source.unitDefinitionId)
-          : typeof source.equippedUnitId === "string"
-            ? migrateLegacyPlayerUnitBaseId(source.equippedUnitId)
-            : defaultSlot.unitDefinitionId;
-    const migratedId = validIds.has(rawBaseId) ? rawBaseId : defaultSlot.unitDefinitionId;
-    const fallbackAssignedId =
-      isUnlocked && !migratedId
+    const resolvedUnitId =
+      typeof source.unitId === "string" && validIds.has(source.unitId)
+        ? source.unitId
+        : isUnlocked && !defaultSlot.unitId
         ? playerUnitBases[index % playerUnitBases.length]?.id ?? null
-        : migratedId;
-    const isMigratedFromEmptyUnlock = Boolean(isUnlocked && !migratedId && fallbackAssignedId);
-    const progress = isMigratedFromEmptyUnlock
-      ? {
-          level: unitSlotBalance.startingRank,
-          xp: unitSlotBalance.startingXp,
-          nextLevelXp: defaultSlot.nextLevelXp
-        }
-      : normalizeUnitSlotProgress(source, defaultSlot.level, defaultSlot.nextLevelXp);
+        : defaultSlot.unitId;
+    const progress = normalizeUnitSlotProgress(source, defaultSlot.level, defaultSlot.nextLevelXp);
     const hasExplicitPointData =
       typeof source.unspentAttributePoints === "number" || typeof source.attributes === "object";
-    const definition = getPlayerUnitDefinition(fallbackAssignedId);
+    const definition = getPlayerUnitDefinition(resolvedUnitId);
     const hasPersistedEquipment = Boolean(source.equipment && typeof source.equipment === "object");
     const baseEquipment =
       hasPersistedEquipment && definition
         ? sanitizeEquipmentLoadout(source.equipment)
-        : fallbackAssignedId
+        : resolvedUnitId
           ? defaultSlot.equipment
           : createEmptyEquipmentLoadout();
     const equipment = definition
       ? hasPersistedEquipment
         ? baseEquipment
-        : fillMissingStarterEquipment(baseEquipment, fallbackAssignedId, "player", nextItemState)
+        : fillMissingStarterEquipment(baseEquipment, resolvedUnitId, "player", nextItemState)
       : createEmptyEquipmentLoadout();
 
     return {
@@ -944,25 +944,16 @@ function sanitizeUnitSlots(rawSlots, playerUnitBases, nextItemState = { value: 1
           ? source.displayName.trim()
           : defaultSlot.displayName,
       isUnlocked,
-      unitBaseDefinitionId: isUnlocked ? fallbackAssignedId : null,
-      unitDefinitionId: isUnlocked ? fallbackAssignedId : null,
+      unitId: isUnlocked ? resolvedUnitId : null,
       level: progress.level,
       xp: progress.xp,
       nextLevelXp: progress.nextLevelXp,
-      unspentAttributePoints: isMigratedFromEmptyUnlock
-        ? 0
-        : hasExplicitPointData
-          ? Math.max(0, Number(source.unspentAttributePoints) || 0)
-          : Math.max(0, progress.level - 1),
-      attributes: isMigratedFromEmptyUnlock
-        ? createDefaultSlotAttributes()
-        : sanitizeSlotAttributes(source.attributes),
-      unitPassiveLevels: isMigratedFromEmptyUnlock
-        ? {}
-        : sanitizeUnitPassiveLevels(source.unitPassiveLevels, definition),
-      pendingPassiveChoices: isMigratedFromEmptyUnlock
-        ? []
-        : sanitizeUnitPassiveChoiceSets(source.pendingPassiveChoices, definition),
+      unspentAttributePoints: hasExplicitPointData
+        ? Math.max(0, Number(source.unspentAttributePoints) || 0)
+        : Math.max(0, progress.level - 1),
+      attributes: sanitizeSlotAttributes(source.attributes),
+      unitPassiveLevels: sanitizeUnitPassiveLevels(source.unitPassiveLevels, definition),
+      pendingPassiveChoices: sanitizeUnitPassiveChoiceSets(source.pendingPassiveChoices, definition),
       equipment
     };
   });
@@ -987,12 +978,8 @@ function sanitizeEnemyUnitSlots(
 
   return fallback.map((defaultSlot, index) => {
     const source = rawSlots?.[index] ?? {};
-    const definition =
-      getEnemyUnitDefinition(source.unitDefinitionId ?? source.unitBaseDefinitionId) ??
-      getEnemyUnitDefinition(defaultSlot.unitDefinitionId);
-    const unitDefinitionId = definition?.id ?? defaultSlot.unitDefinitionId;
-    const unitBaseDefinitionId =
-      definition?.sharedBaseDefinitionId ?? defaultSlot.unitBaseDefinitionId;
+    const definition = getEnemyUnitDefinition(source.unitId ?? defaultSlot.unitId);
+    const unitId = definition?.id ?? defaultSlot.unitId;
     const isCurrentRegionalOwner =
       source?.regionRunId === owner.regionRunId &&
       source?.commanderProfileId === owner.commanderProfileId;
@@ -1004,7 +991,7 @@ function sanitizeEnemyUnitSlots(
             source.equipment && definition && isCurrentRegionalOwner
               ? sanitizeEquipmentLoadout(source.equipment)
               : defaultSlot.equipment,
-            unitBaseDefinitionId,
+            definition.sharedBaseDefinitionId,
             "enemy",
             nextItemState
           )
@@ -1016,8 +1003,7 @@ function sanitizeEnemyUnitSlots(
         typeof source.displayName === "string" && source.displayName.trim()
           ? source.displayName.trim()
           : defaultSlot.displayName,
-      unitBaseDefinitionId,
-      unitDefinitionId,
+      unitId,
       regionRunId: owner.regionRunId,
       commanderProfileId: owner.commanderProfileId,
       mirroredPlayerSlotId: mirroredPlayerSlot?.slotId ?? null,
@@ -1394,10 +1380,16 @@ function createEnemyRegionalCommanderPlan(profile, owner) {
     baseTargetRunLevel +
     Math.trunc(Number(regionPlanning.runLevelOffset) || 0) +
     Math.trunc(Number(commanderPlanning.runLevelOffset) || 0);
-  const targetRunLevel = Math.max(
+  const parityTargetRunLevel = Math.max(
     playerRunBalance.startingLevel,
-    Math.min(baseTargetRunLevel + maxRunLevelLead, requestedRunLevel)
+    playerSnapshot.playerRunLevel
   );
+  const targetRunLevel = isOpeningBattleParity
+    ? parityTargetRunLevel
+    : Math.max(
+        playerRunBalance.startingLevel,
+        Math.min(baseTargetRunLevel + maxRunLevelLead, requestedRunLevel)
+      );
   const baseStartingGold =
     (enemyRegionalBalance.startingGoldBase ?? 0) +
     regionIndex * (enemyRegionalBalance.startingGoldPerRegion ?? 0) +
@@ -1435,8 +1427,7 @@ function createEnemyRegionalCommanderPlan(profile, owner) {
   const mirroredPlayerSlots = getEnemyMirroredPlayerSlots(profile.unitSlots);
   const buildPlan = enemyUnitDefinitions.map((definition, index) => ({
     slotId: `enemy-unit-slot-${index + 1}`,
-    unitBaseDefinitionId: definition.sharedBaseDefinitionId ?? null,
-    unitDefinitionId: definition.id,
+    unitId: definition.id,
     mirroredPlayerSlotId:
       mirroredPlayerSlots[index % Math.max(1, mirroredPlayerSlots.length)]?.slotId ?? null,
     buildRole: getPreferredEnemyBuildRole(definition, owner.commanderProfileId)
@@ -1461,7 +1452,7 @@ function createEnemyRegionalCommanderPlan(profile, owner) {
       "Fresh regional respec seeded only from current region rules and visible player progress.",
       `Doctrine: ${commanderProfile?.description ?? "No commander notes."}`,
       isOpeningBattleParity
-        ? "Opening-battle parity active: keep starter gear only until the first battle is resolved."
+        ? "Opening-battle parity active: keep shared starter gear and shared starting run-level parity until the first battle is resolved."
         : `Plan target: run level ${targetRunLevel}, gold ${startingGold}, reward drafts ${setupRewardDraftCount}.`
     ]
   };
@@ -1530,8 +1521,7 @@ function syncEnemyRegionalBuildSlots(profile, randomFn = steadyDecisionRandom) {
         slot.regionRunId === owner.regionRunId && slot.commanderProfileId === owner.commanderProfileId
           ? {
               ...slot,
-              unitBaseDefinitionId: definition.sharedBaseDefinitionId ?? slot.unitBaseDefinitionId ?? null,
-              unitDefinitionId: definition.id,
+              unitId: definition.id,
               mirroredPlayerSlotId: sourceSlot?.slotId ?? null,
               buildRole: sanitizeEnemyBuildRole(
                 slot.buildRole,
@@ -1541,8 +1531,7 @@ function syncEnemyRegionalBuildSlots(profile, randomFn = steadyDecisionRandom) {
             }
           : {
               ...slot,
-              unitBaseDefinitionId: definition.sharedBaseDefinitionId ?? null,
-              unitDefinitionId: definition.id,
+              unitId: definition.id,
               regionRunId: owner.regionRunId,
               commanderProfileId: owner.commanderProfileId,
               mirroredPlayerSlotId: sourceSlot?.slotId ?? null,
@@ -1680,8 +1669,7 @@ function applyEnemyRegionalCommanderRespec(profile, randomFn = steadyDecisionRan
     return plannedSlot
       ? {
           ...slot,
-          unitBaseDefinitionId: plannedSlot.unitBaseDefinitionId ?? slot.unitBaseDefinitionId,
-          unitDefinitionId: plannedSlot.unitDefinitionId ?? slot.unitDefinitionId,
+          unitId: plannedSlot.unitId ?? slot.unitId,
           mirroredPlayerSlotId: plannedSlot.mirroredPlayerSlotId,
           buildRole: plannedSlot.buildRole
         }
@@ -1825,19 +1813,7 @@ export function loadProfile(playerUnitBases, playerSkills) {
     }
 
     const parsed = JSON.parse(raw);
-    const legacyOwnedSkillIds = Array.isArray(parsed.skillSlots)
-      ? parsed.skillSlots
-          .map((slot) => (typeof slot?.equippedSkillId === "string" ? slot.equippedSkillId : null))
-          .filter(Boolean)
-      : [];
-    const playerRunFallback =
-      legacyOwnedSkillIds.length > 0
-        ? {
-            ...fallback.playerRun,
-            activeSkillLevels: Object.fromEntries(legacyOwnedSkillIds.map((skillId) => [skillId, 1]))
-          }
-        : fallback.playerRun;
-    const playerRun = sanitizePlayerRun(parsed.playerRun, playerRunFallback);
+    const playerRun = sanitizePlayerRun(parsed.playerRun, fallback.playerRun);
     const campaignState = sanitizeCampaignState(parsed.campaignState);
     const enemyRun = syncEnemyRunToCampaign(
       sanitizeEnemyRun(parsed.enemyRun, fallback.enemyRun),
@@ -1865,12 +1841,12 @@ export function loadProfile(playerUnitBases, playerSkills) {
       getCampaignItemOfferContext(campaignState)
     );
     const playerCampState = sanitizeCampState(
-      parsed.playerCampState ?? parsed.playerCamp,
+      parsed.playerCampState,
       getRunBaseMaxHpBonus(playerRun)
     );
     const enemyCampState = sanitizeCampState(
       {
-        ...(parsed.enemyCampState ?? parsed.enemyCamp),
+        ...(parsed.enemyCampState ?? {}),
         currentHp: undefined
       },
       getRunBaseMaxHpBonus(enemyRun)
@@ -2053,13 +2029,13 @@ export function awardPlayerVictoryProgress(
   const enemyPlanningContext = createEnemyPlanningContextFromProfile(profile, missionStage);
   let rewardSummary = computeVictoryGoldBreakdown({
     missionStage,
-    enemyUnitsKilled: battleSummary.enemyUnitsKilled,
+    battleDurationSeconds: battleSummary.durationSeconds,
     sparedResources: battleSummary.resourceRemaining,
     rareKillGold: battleSummary.rareKillGold
   });
   const enemyRewardSummary = computeVictoryGoldBreakdown({
     missionStage,
-    enemyUnitsKilled: battleSummary.playerUnitsLost,
+    battleDurationSeconds: battleSummary.durationSeconds,
     sparedResources: battleSummary.enemyResourceRemaining,
     rareKillGold: battleSummary.enemyRareKillGold
   });
@@ -2470,8 +2446,7 @@ export function unlockUnitSlot(profile, slotId, randomFn = Math.random) {
         ? {
             ...slot,
             isUnlocked: true,
-            unitBaseDefinitionId: grantedUnit.id,
-            unitDefinitionId: grantedUnit.id,
+            unitId: grantedUnit.id,
             ...catchupSlotState
           }
         : slot

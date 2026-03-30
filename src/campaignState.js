@@ -679,27 +679,6 @@ function getVisibleNodeIdsForPosition(campaignState, completedNodeIds = campaign
   );
 }
 
-function migrateLegacyCampaignState(rawState, fallback) {
-  const nextRegionIndex = clamp(
-    Number(rawState?.currentRegionIndex) || 0,
-    0,
-    Math.max(0, (fallback.regions?.length ?? 1) - 1)
-  );
-  const currentRegion = fallback.regions?.[nextRegionIndex] ?? fallback.regions?.[0] ?? null;
-
-  return {
-    ...fallback,
-    currentRegionIndex: nextRegionIndex,
-    currentNodeId: null,
-    pendingNode: createPendingNode(currentRegion?.entryNodeId, "battle"),
-    globalNodeProgress: Math.max(0, Number(rawState?.globalNodeProgress) || 0),
-    visibleNodeIds: getInitialVisibleNodeIds(currentRegion),
-    discoveredNodeIds: uniqueIds([currentRegion?.entryNodeId]),
-    completedNodeIds: [],
-    history: []
-  };
-}
-
 export function createDefaultCampaignState(randomFn = Math.random) {
   const regionOrder = shuffle(campaignRegionDefinitions.map((region) => region.id), randomFn).slice(
     0,
@@ -796,7 +775,7 @@ export function sanitizeCampaignState(rawState, randomFn = Math.random) {
   }
 
   if (Number(rawState.version) !== CAMPAIGN_STATE_VERSION) {
-    return migrateLegacyCampaignState(rawState, fallback);
+    return fallback;
   }
 
   const rawRegions =

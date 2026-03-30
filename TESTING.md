@@ -163,9 +163,19 @@ Use this checklist after any gameplay or UI change. If behavior changes, update 
 76. Equip an offhand-capable weapon such as `Dagger`, drag it between `Weapon` and `Off Hand`, and confirm the move works when the current loadout allows it.
 77. Replace a weapon and confirm the previous weapon returns to the inventory instead of disappearing.
 78. Confirm off-hand items cannot be equipped while a two-handed weapon is active.
-79. Fill the equipment inventory with enough items to exceed the modal height and confirm the unit sheet and available-item section can scroll without clipping content.
-80. Press `H` in camp and confirm a debug modal opens with manual battle/service/event launch buttons plus `Level Up Player` and `Level Up Units`.
-81. Use the camp debug modal to open `Market`, `Camp Works`, and `Training`, then confirm each opens without consuming the currently selected route.
+79. Equip an offhand shield such as `Buckler` or `Wooden Shield` and confirm it only fits `Off Hand`, increases derived armor, and can appear in rewards/market according to region weighting.
+80. Equip `Kite Shield`, enter battle, and confirm the holder no longer receives stun even when hit by stun-capable weapons or ramming slams.
+81. Equip a torso armor such as `Cloth Mantle`, `Leather Armor`, or `Steel Armor` and confirm it only fits `Torso`, updates derived armor or dodge correctly, and can appear in rewards/market according to region weighting.
+82. Equip arms gear such as `Cloth Wraps`, `Spiked Leather Vambraces`, or `Hunter Gloves` and confirm it only fits `Arms`, updates derived attack speed or armor correctly, and can appear in rewards/market according to region weighting.
+83. Equip `Spiked Leather Vambraces`, enter battle, and confirm adjacent enemies take the passive 1 damage per second aura while staying close.
+84. Equip `Hunter Gloves` on a ranged unit and confirm the unit sheet shows the extra ranged attack range while melee units do not get that same range bonus.
+85. Equip leg armor such as `Sandals`, `Iron Boots`, or `Felt Boots` and confirm it only fits `Legs`, updates derived move speed or armor correctly, and can appear in rewards/market according to region weighting.
+86. Equip `Felt Boots` and confirm the unit sheet shows both the movement bonus and the extra `+10%` dodge chance.
+87. Equip head armor such as `Cloth Hood`, `Mail Coif`, or `Barbute` and confirm it only fits `Head`, updates derived armor or dodge correctly, and can appear in rewards/market according to region weighting.
+88. Equip `Cloth Hood` and confirm the unit sheet shows the extra `+5%` dodge chance despite the item having no armor.
+89. Fill the equipment inventory with enough items to exceed the modal height and confirm the unit sheet and available-item section can scroll without clipping content.
+90. Press `H` in camp and confirm a debug modal opens with manual battle/service/event launch buttons plus `Level Up Player` and `Level Up Units`.
+91. Use the camp debug modal to open `Market`, `Camp Works`, and `Training`, then confirm each opens without consuming the currently selected route.
 
 ## Camp Layout Checks
 
@@ -182,11 +192,12 @@ Use this checklist after any gameplay or UI change. If behavior changes, update 
 ## Gold, Market, And Slot Unlocks
 
 1. Win the first battle of a fresh run and confirm the reward summary includes gold plus the normal item choice.
-2. Confirm the first mission's base gold contribution starts at `6`.
-3. Confirm the total victory gold increases when more enemy units are killed and when more supply is spared at the end of the battle.
-4. Across multiple battles, confirm occasional enemy kills add extra rare bounty gold to the victory summary.
-5. Return to the main menu and back to camp, or refresh the page, and confirm gold remains persisted.
-6. Select a reachable `Market` node, open the `Market` modal from the route-action button, and confirm it shows exactly 5 non-repeating weighted item offers plus a sell section for inventory items.
+2. Confirm the first mission's stage-gold contribution starts at `12`.
+3. Confirm the total victory gold increases when the same battle is won faster and when more supply is spared at the end of the battle.
+4. Compare a short clean win against a dragged-out win at the same stage and confirm the faster victory earns more pace gold.
+5. Across multiple battles, confirm occasional enemy kills add extra rare bounty gold to the victory summary.
+6. Return to the main menu and back to camp, or refresh the page, and confirm gold remains persisted.
+6. Select a reachable `Market` node, open the `Market` modal from the route-action button, and confirm it shows exactly 5 non-repeating item offers plus a sell section for inventory items.
 7. Hover a market offer and confirm its tooltip shows the item details while the card itself stays compact and shows only the icon plus price.
 8. Buy an offered item and confirm gold decreases, the item is added to inventory, and the sold-out offer is removed instead of being immediately replaced.
 9. Sell an unequipped inventory item and confirm gold increases by a fraction of the item's listed market price, with a minimum return of 1 gold.
@@ -234,7 +245,7 @@ Use this checklist after any gameplay or UI change. If behavior changes, update 
 14. Trigger an event failure that leads to battle and confirm that battle starts immediately instead of returning to camp first.
 15. Select a quick-outcome `Event` node, launch it, and confirm the rolled effect is applied immediately and the node completes.
 16. Clear enough nodes to reach a region exit, win that exit battle, and confirm the next region becomes active, the next region's entry battle is already selected, and the enemy commander readout changes to that region's assigned profile.
-17. On that same region-exit victory, confirm the reward summary includes the extra region-completion bonus on top of the normal battle reward flow and that the player camp is fully repaired.
+17. On that same region-exit victory, confirm the reward summary includes the extra region-completion bonus on top of the normal battle reward flow, specifically `+3` player run XP and `+2` unit-slot XP to each unlocked unit, and that the player camp is fully repaired.
 18. After that region change, start the next battle and confirm the enemy still spawns legally, but the new commander has fully respecced hidden run upgrades, equipped skill, camp upgrades, hidden gold, and slot builds instead of carrying the previous region's exact state unchanged.
 19. After that first battle in the new region, confirm replay and AI-log files were written automatically and that their metadata includes the current enemy regional state so the commander transition can be audited later.
 
@@ -267,7 +278,7 @@ Use this checklist after any gameplay or UI change. If behavior changes, update 
 24. After spending Dexterity on `Unit 2`, confirm its ranged damage and range increase in battle.
 25. After spending Vitality on a unit slot, confirm its max HP increases in battle.
 26. Level the player run up and confirm the camp heals by 25 HP for each player level gained, without exceeding max HP.
-26. After unlocking `Battle Dash`, confirm that unit makes a visible forward burst roughly every 3 seconds while advancing.
+26. After unlocking `Ramming`, confirm that unit makes a visible forward burst roughly every 3 seconds while advancing, and that colliding into an enemy slams it for bonus damage plus a stun.
 27. After unlocking `Stunning Blows`, confirm that unit occasionally stuns its target on hit.
 28. After unlocking `Nimble Footwork`, confirm some incoming hits are ignored through dodge without crashing combat.
 29. After unlocking `Iron Guard`, confirm the first incoming hit on a fresh spawned unit is ignored.
@@ -276,20 +287,26 @@ Use this checklist after any gameplay or UI change. If behavior changes, update 
 32. After unlocking `Twin Volley` on a ranged unit, confirm every configured trigger cycle fires extra projectile visuals and deals extra damage.
 33. After unlocking `Crushing Combo` on a melee unit, confirm its guaranteed combo hit stuns reliably on the configured cadence.
 34. After unlocking `Muster Call` on the player run, confirm every 4th successful player spawn creates a second copy of the same unit without an extra click.
-35. Equip `Leather Cap` or `Chainmail` and confirm incoming damage is reduced by armor.
-36. Equip `Longsword` or `Bow` and confirm attacks ignore some enemy armor through piercing damage.
-37. Equip `Buckler` and confirm the unit gains a small chance to stun on hit.
-39. Swap a unit between melee and ranged weapons and confirm its battlefield role and range update accordingly.
-40. Equip an offhand-capable weapon in `Weapon`, note its derived contribution, then move it into `Off Hand` and confirm the item-provided contribution drops to roughly half effectiveness.
-41. Equip `Saber` and confirm melee hits can apply bleed that keeps ticking damage once per second while the status lasts.
-42. Equip `War Hammer`, bunch enemy units together, and confirm one swing can damage multiple nearby targets instead of only the front unit.
-43. Equip `War Horn` on two nearby allies and confirm close units attack faster, with multiple nearby horns stacking.
-44. Equip `Spiked Leather Bracers` and confirm adjacent enemies take periodic contact damage while staying very close.
-45. Equip `Hunter's Guild Signet` on a ranged build and confirm its range and attack cadence improve, while the same item should not change a melee build.
-46. Equip `Bear Teeth Necklace` on a melee build and confirm its damage and attack cadence improve, while the same item should not change a ranged build.
-47. Confirm battle and debug readouts show multi-target/status/aura summaries for builds that now have those effects.
-48. Watch for a rare bounty enemy and confirm it has a yellow-gold tint layered over its normal unit color before it drops extra gold on death.
-49. March multiple units into the same lane position and confirm stacked marching units darken and lose some opacity so hidden columns remain readable.
+35. Watch repeated attacks from the same build and confirm damage is no longer perfectly fixed, instead landing within a readable min-max range.
+36. Stack precision or crit-friendly gear/stats and confirm occasional critical hits land for noticeably higher damage.
+37. Equip `Longsword`, `Crossbow`, or `Heavy Crossbow` and confirm attacks ignore some enemy armor through piercing damage.
+38. Equip `Mace`, `Morning Star`, `Pickaxe`, or `War Hammer` and confirm the unit gains a noticeable chance to stun on hit.
+39. Equip `Spear` and confirm the wielder fights as melee but from a visibly longer reach than `Club`.
+40. Swap a unit between melee and ranged weapons and confirm its battlefield role and range update accordingly.
+41. Equip an offhand-capable weapon in `Weapon`, note its derived contribution, then move it into `Off Hand` and confirm the item-provided contribution drops to roughly half effectiveness.
+42. Equip `Saber` and confirm melee hits can apply bleed that keeps ticking damage once per second while the status lasts.
+43. Equip `War Hammer`, bunch enemy units together, and confirm one swing can damage multiple nearby targets instead of only the front unit.
+44. Equip `Heavy Crossbow` and confirm one shot can continue through the first enemy into a second target behind it.
+45. Equip `Flail` and confirm each attack rolls multiple hit attempts instead of behaving like one clean single hit.
+46. Confirm battle and debug readouts show multi-target, line-pierce, repeat-hit, status, crit, and range summaries where relevant.
+47. Confirm `Club` and `Throwing Stone` stay starter-only and do not appear in normal reward or market rolls.
+48. Compare early and late regions and confirm cheap weapons such as `Dagger`, `Sling`, or `Wooden Shortsword` are more common early while heavier weapons such as `Greatsword`, `War Hammer`, and `Handcannon` become viable later.
+49. In region 1 reward/market rolls, confirm heavier outliers such as `Crossbow`, `Heavy Crossbow`, and `Iron Gauntlet` no longer appear at all.
+50. Watch for a rare bounty enemy and confirm it has a yellow-gold tint layered over its normal unit color before it drops extra gold on death.
+51. March multiple units into the same lane position and confirm stacked marching units darken and lose some opacity so hidden columns remain readable.
+52. Verify weapons such as `Wooden Shortsword`, `Scimitar`, `Spear`, `Throwing Axe`, `Shuriken`, `Longbow`, `Heavy Crossbow`, and `Handcannon` can appear in rewards or market offers once their per-region offer chances allow them.
+53. Equip `Greatsword` or `Handcannon` and confirm their multi-target splash behavior can hit more than one enemy in a single attack resolution.
+54. Compare killing a lightly geared enemy against a unit carrying a heavier weapon such as `War Hammer`, `Great Axe`, or `Heavy Crossbow` and confirm the richer build grants a larger resource reward on kill.
 
 ## Camp Damage And Match End
 
@@ -341,10 +358,13 @@ Use this checklist after any gameplay or UI change. If behavior changes, update 
 13. Click `Run Batch Simulation` and confirm a summary report appears in the debug overlay without breaking the current live battle.
 14. After winning multiple battles, confirm enemy unit debug entries change over time as the enemy auto-equips hidden reward-pool choices instead of relying on a blind single-item roll.
 15. While staying inside one region, confirm enemy debug entries also keep their commander-owned unit passives, camp upgrades, and mirrored stat growth between battles rather than regenerating as a brand-new empty build every match.
-16. Return to camp, press `H`, use `Level Up Player`, and confirm player run XP/level advanced and a player-upgrade choice can be queued.
-17. Return to camp, press `H`, use `Level Up Units`, and confirm each unlocked unit slot ranked up by 1 and queues a unit passive choice when crossing a 3-rank threshold.
-18. Finish a battle and confirm replay / AI-log JSON files are written automatically into `reports/` without using any debug export button.
-19. Start a brand-new run and confirm old battle-report JSON files are cleared before the new run begins generating fresh ones.
+16. In early-region battles, confirm enemy ranged slots keep their starter ranged weapon identity instead of auto-equipping melee sidearms into `Off Hand` after the first reward.
+17. Start a brand-new run and confirm the first battle's enemy run state stays at the shared starting run level, so opening-battle active skills do not arrive pre-upgraded above the player's starting level.
+18. Return to camp, press `H`, use `Level Up Player`, and confirm player run XP/level advanced and a player-upgrade choice can be queued.
+19. Return to camp, press `H`, use `Level Up Units`, and confirm each unlocked unit slot ranked up by 1 and queues a unit passive choice when crossing a 3-rank threshold.
+20. Finish a battle and confirm replay / AI-log JSON files are written automatically into `reports/` without using any debug export button.
+21. Start a brand-new run and confirm old battle-report JSON files are cleared before the new run begins generating fresh ones.
+22. Open one fresh replay or AI-log JSON and confirm it now includes battle context, summarized unit/skill definitions, enemy regional metadata, and a decision aggregate block.
 
 ## Regression Checks For Content Changes
 
@@ -360,6 +380,7 @@ Run these whenever a new unit, AI rule, lane rule, or balance change is added:
 
 1. Run `npm run build`.
 2. Run `npm run ai:sim`.
+3. Run `npm run campaign:sim`.
 3. Confirm the AI harness completes, writes `reports/ai-sim-report.json`, and prints profile summaries plus any scenario failures.
 4. Confirm the AI harness spawn breakdown now uses readable enemy slot/build labels rather than only raw internal ids.
 5. Confirm the scenario suite includes a support-conversion probe so commander-specific opener behavior is covered by automation instead of only by manual playtests.

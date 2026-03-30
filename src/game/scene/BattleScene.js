@@ -31,7 +31,7 @@ import {
 import { saveBattleReports } from "../../battleReportClient.js";
 
 function getPlayerSlotDefinitionId(slot) {
-  return slot?.unitBaseDefinitionId ?? slot?.unitDefinitionId ?? null;
+  return slot?.unitId ?? null;
 }
 
 export class BattleScene extends Phaser.Scene {
@@ -53,8 +53,7 @@ export class BattleScene extends Phaser.Scene {
       : playerUnitBaseDefinitions.map((unitBase, index) => ({
           slotId: `unit-slot-${index + 1}`,
           displayName: `Unit ${index + 1}`,
-          unitBaseDefinitionId: unitBase.id,
-          unitDefinitionId: unitBase.id
+          unitId: unitBase.id
         }));
     const fullPlayerUnitSlotMeta = this.callbacks.playerUnitSlotMeta?.length
       ? this.callbacks.playerUnitSlotMeta
@@ -100,8 +99,7 @@ export class BattleScene extends Phaser.Scene {
       : enemyUnitDefinitions.map((unit, index) => ({
           slotId: `enemy-unit-slot-${index + 1}`,
           displayName: `Enemy ${index + 1}`,
-          unitBaseDefinitionId: unit.sharedBaseDefinitionId ?? null,
-          unitDefinitionId: unit.id,
+          unitId: unit.id,
           equipment: {}
         }));
     // Enemy build slots now mirror the same shared opening bases as the player,
@@ -155,8 +153,19 @@ export class BattleScene extends Phaser.Scene {
       enemySkillDefinitions: this.enemySkillDefinitions
     });
     this.replayRecorder = createBattleReplayRecorder({
+      battleContext: this.callbacks.battleReportContext ?? null,
       enemyProfileId: this.enemyRun?.profileId,
+      enemyRun: this.enemyRun ? { ...this.enemyRun } : null,
       enemyRegionalState: this.callbacks.enemyRegionalState ?? null,
+      matchRules: {
+        missionStage: this.callbacks.battleReportContext?.missionStage ?? null,
+        startingResource: this.rules?.startingResource ?? null,
+        maxResource: this.rules?.maxResource ?? null,
+        resourceTickAmount: this.rules?.resourceTickAmount ?? null,
+        resourceTickInterval: this.rules?.resourceTickInterval ?? null,
+        startingSkillCooldownRatio: this.rules?.startingSkillCooldownRatio ?? null
+      },
+      factionBonuses: this.factionBonuses,
       playerUnitDefinitions: this.playerUnitDefinitions,
       enemyUnitDefinitions: this.enemyUnitDefinitions,
       playerSkillDefinitions: this.playerSkillDefinitions,
@@ -387,6 +396,7 @@ export class BattleScene extends Phaser.Scene {
       });
     }
     this.callbacks.onBattleResolved?.(snapshot.outcome, {
+      durationSeconds: this.matchState.getTime(),
       resourceRemaining: snapshot.resource,
       enemyResourceRemaining: snapshot.enemyResource,
       enemyUnitsKilled: snapshot.battleStats?.playerKills ?? 0,
